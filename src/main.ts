@@ -18,6 +18,11 @@ import vuetify from './app/vuetify'
 
 // Only the MCP server, a development tool, asks for this page.
 const isScreenshot = import.meta.env.DEV && new URLSearchParams(window.location.search).has('screenshot')
-const root = isScreenshot ? defineAsyncComponent(() => import('./app/ScreenshotApp.vue')) : App
+// An experiment on its own page, without a project. Remove together with src/modules/flow-lab.
+const isFlowLab = new URLSearchParams(window.location.search).has('flow')
+const standalone = isFlowLab
+  ? defineAsyncComponent(() => import('./modules/flow-lab').then(module => module.FlowPage))
+  : null
+const root = isScreenshot ? defineAsyncComponent(() => import('./app/ScreenshotApp.vue')) : (standalone ?? App)
 
 createApp(root).use(createPinia()).use(vuetify).mount('#app')
