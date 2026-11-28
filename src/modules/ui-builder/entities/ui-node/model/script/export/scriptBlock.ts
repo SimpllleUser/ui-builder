@@ -1,5 +1,6 @@
 /** The `<script setup>` of one exported file: how every name it uses reaches it. */
 import {
+  AppHelper,
   BindingKind,
   declarationsOf,
   freeNamesOf,
@@ -77,6 +78,11 @@ export function scriptBlock(
   const direct = fromStore.filter(({ kind }) => !NEEDS_TO_REF.has(kind)).map(({ name }) => name)
   const injected = [...inherited].filter(name => used.has(name) && !own.has(name) && !handed.includes(name))
   const { usage, forms, helpers } = context
+  // A name the project declares itself is its own, not the application's.
+  const isGlobal = (name: string) => writer.global.some(binding => binding.name === name)
+  const needs = (helper: AppHelper) => used.has(helper) && !isLocal(helper) && !isGlobal(helper)
+  usage.router ||= needs(AppHelper.Router)
+  usage.messages ||= needs(AppHelper.ShowMessage)
   const declared = new Set([...own, ...injected, ...fromStore.map(binding => binding.name)])
   const isDeclared = (name: string) => declared.has(name)
 

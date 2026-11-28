@@ -1,6 +1,6 @@
 import { useDebounceFn } from '@vueuse/core'
 import { computed, shallowRef, watch, type Ref } from 'vue'
-import type { TypeClient, TypeProblem } from '../../../../../shared/lib/js-language'
+import type { TypeClient, TypeProblem } from '../../lib/js-language'
 
 const TYPING_PAUSE_MS = 400
 

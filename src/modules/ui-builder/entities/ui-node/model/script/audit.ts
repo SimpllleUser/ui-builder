@@ -1,5 +1,6 @@
 /** Problems of the code written in a project: what cannot be read, names nothing declares, broken branch chains. */
 import {
+  AppHelper,
   declarationsOf,
   freeNamesOf,
   syntaxProblemOfExpression,
@@ -51,7 +52,7 @@ function checkScript(code: string, visible: ReadonlySet<string>, where: string, 
   if (problem) return report(IssueKind.InvalidScript, `${where}: ${problem}`)
   const own = declarationsOf(code).map(binding => binding.name)
   // A script has Vue's functions without importing them; the export adds the imports.
-  checkNames(code, new Set([...visible, ...own, ...VUE_API]), where, report)
+  checkNames(code, new Set([...visible, ...own, ...VUE_API, ...Object.values(AppHelper)]), where, report)
 }
 
 /** Whether an element can follow the one before it as its `else` or `else-if`. */
@@ -86,7 +87,7 @@ function checkNode({ node, siblings, outer, inner }: ScopedNode, report: Report)
     for (const [, expression] of text.matchAll(BINDING)) checkExpression(expression, inner, here, report)
 
   for (const [event, actions] of eventEntries(node.events)) {
-    const visible = new Set([...inner, ...EVENT_NAMES[event]])
+    const visible = new Set([...inner, ...EVENT_NAMES[event], ...Object.values(AppHelper)])
     for (const action of actions) {
       if (action.type === ActionType.Run) {
         const problem = syntaxProblemOfScript(action.code, true)

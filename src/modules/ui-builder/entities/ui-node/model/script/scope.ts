@@ -54,6 +54,12 @@ export function* walkScoped(project: Project): Generator<ScopedNode> {
   if (project.layout) yield* walk([project.layout], new Set(global), undefined)
 }
 
+/** The names the script of this element gets from outside it. */
+export function namesAround(project: Project, nodeId: string): string[] {
+  for (const scoped of walkScoped(project)) if (scoped.node.id === nodeId) return [...scoped.outer]
+  return []
+}
+
 /** The names the element with this id can use, or the global ones when there is no such element. */
 export function namesAt(project: Project, nodeId: string | null | undefined): string[] {
   for (const scoped of walkScoped(project)) if (scoped.node.id === nodeId) return [...scoped.inner]

@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef, type Ref } from 'vue'
-import type { TypeClient, TypeProblem } from '../../../../../shared/lib/js-language'
+import type { TypeClient, TypeProblem } from '../../lib/js-language'
 
 const DELAY_MS = 350
 

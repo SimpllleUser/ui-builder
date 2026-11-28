@@ -4,7 +4,9 @@
  * store directly, the page's through provide / inject, a repeat's as props.
  */
 import {
+  AppHelper,
   declarationsOf,
+  freeNamesOf,
   splitImports,
   syntaxProblemOfScript,
   vueImportsOf,
@@ -81,9 +83,9 @@ function writeFile(request: FileRequest, writer: Writer) {
     },
   }
   const markup = renderNodes([root], context, 1)
+  const head = scriptBlock(request, writer, context, [...provided], blocks)
   writer.usesRouter ||= context.usage.router
   writer.usesMessages ||= context.usage.messages
-  const head = scriptBlock(request, writer, context, [...provided], blocks)
   const rules = [styleClassSheet(writer.project.styleClasses, [root]), ...context.styles].filter(Boolean)
   const styles = rules.length ? `\n<style>\n${rules.join('\n')}\n</style>\n` : ''
   writer.files.push({
@@ -114,17 +116,31 @@ function repeatNames(project: Project, prefabs: Prefab[]): Map<string, string[]>
   return found
 }
 
-function storeFile(project: Project, global: Binding[]): string | null {
+function storeFile(project: Project, global: Binding[], writer: Writer): string | null {
   if (!global.length) return null
   const { imports, body } = splitImports(project.script ?? '')
   const vue = vueImportsOf(body)
+  const used = new Set(freeNamesOf(body))
+  const needs = (helper: AppHelper) => used.has(helper) && !global.some(binding => binding.name === helper)
+  const usesRouter = needs(AppHelper.Router)
+  const usesMessages = needs(AppHelper.ShowMessage)
+  writer.usesRouter ||= usesRouter
+  writer.usesMessages ||= usesMessages
+  // Pinia runs a setup store with the application's context, so these work here as in a component.
+  const taken = [
+    ...(usesRouter ? ['const router = useRouter()'] : []),
+    ...(usesMessages ? ['const { show: showMessage } = useMessagesStore()'] : []),
+  ]
   return [
     "import { defineStore } from 'pinia'",
+    ...(usesRouter ? ["import { useRouter } from 'vue-router'"] : []),
+    ...(usesMessages ? ["import { useMessagesStore } from './messages'"] : []),
     ...(vue.length ? [`import { ${vue.join(', ')} } from 'vue'`] : []),
     ...imports,
     '',
     '/** What every page shares. */',
     "export const useProjectStore = defineStore('project', () => {",
+    ...taken.map(line => `${INDENT}${line}`),
     indented(body),
     '',
     `${INDENT}return { ${global.map(binding => binding.name).join(', ')} }`,
@@ -190,8 +206,9 @@ export function exportScriptProject(project: Project, prefabs: Prefab[] = []): S
       writer,
     )
   }
+  const store = storeFile(project, writer.global, writer)
   return {
-    store: storeFile(project, writer.global),
+    store,
     files: writer.files,
     usesRouter: writer.usesRouter,
     usesMessages: writer.usesMessages,

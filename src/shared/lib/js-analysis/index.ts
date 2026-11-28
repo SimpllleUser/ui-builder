@@ -3,6 +3,7 @@ import { parse, parseExpressionAt, tokenizer, type Node } from 'acorn'
 import { VUE_API } from './vueApi'
 
 export { VUE_API }
+export { AppHelper } from './vueApi'
 
 export enum BindingKind {
   Ref = 'ref',
@@ -211,22 +212,41 @@ export function vueImportsOf(code: string): string[] {
 
 /**
  * The same script with every top-level statement kept from stopping the ones after it: what one of them throws is
- * handed to `report`, and its names stay undefined. Only for running a script that already reads.
+ * handed to `report` with the line it starts on, and its names stay undefined. `declared` adds statements after a
+ * declaration. No line is added or removed, so a line of the result is that line of the script. Imports are blanked:
+ * what they name is given to the code from outside. Only for running a script that already reads.
  */
-export function guardStatements(code: string, report: string): string {
-  const attempt = (statement: string) => `try { ${statement}\n} catch (error) { ${report}(error) }`
-  return program(code)
-    .body.map(statement => {
-      const text = code.slice(statement.start, statement.end)
-      // Hoisted and unable to throw where they stand.
-      if (statement.type === 'FunctionDeclaration' || statement.type === 'ImportDeclaration') return text
-      if (statement.type === 'ClassDeclaration') return text
-      if (statement.type !== 'VariableDeclaration') return attempt(text)
+export function guardStatements(code: string, report: string, declared: (names: string[]) => string): string {
+  const lineOf = (position: number) => code.slice(0, position).split('\n').length
+  const edits: Array<{ start: number; end: number; text: string }> = []
+  const insert = (at: number, text: string) => edits.push({ start: at, end: at, text })
+  const closing = (start: number) => `\u0020} catch (error) { ${report}(error, ${lineOf(start)}) };`
+
+  for (const statement of program(code).body) {
+    const { start, end, type } = statement
+    // Hoisted and unable to throw where they stand.
+    if (type === 'FunctionDeclaration' || type === 'ClassDeclaration') continue
+    if (type === 'ImportDeclaration') {
+      edits.push({ start, end, text: code.slice(start, end).replace(/[^\n]/g, '') })
+    } else if (type !== 'VariableDeclaration') {
+      insert(start, ';try { ')
+      insert(end, closing(start))
+    } else {
       const names = statement.declarations.flatMap(({ id }) => namesOfPattern(id))
-      const assignments = statement.declarations
-        .filter(({ init }) => init)
-        .map(({ id, init }) => `;(${code.slice(id!.start, id!.end)} = ${code.slice(init!.start, init!.end)})`)
-      return `let ${names.join(', ')}\n${attempt(assignments.join('\n'))}`
-    })
-    .join('\n')
+      const first = statement.declarations[0].id!.start
+      edits.push({ start, end: first, text: `;let ${names.join(', ')}; try { ;` })
+      for (const { id, init } of statement.declarations) {
+        // `(name = value)` for each, which the commas between them turn into one expression.
+        if (!init) continue
+        insert(id!.start, '(')
+        insert(init.end, ')')
+      }
+      insert(end, `${closing(start)}${declared(names)};`)
+    }
+  }
+  // From the end, so earlier positions stay valid.
+  return [...edits]
+    .map((edit, order) => ({ ...edit, order }))
+    .sort((a, b) => b.start - a.start || b.end - a.end || b.order - a.order)
+    .reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), code)
 }

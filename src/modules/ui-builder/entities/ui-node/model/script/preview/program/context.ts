@@ -1,3 +1,4 @@
+import { BindingKind, declarationsOf, guardStatements } from '../../../../../../../../shared/lib/js-analysis'
 import type { HelperName } from '../../../expressionToJs'
 import type { RuntimeProblem } from '../protocol'
 
@@ -17,6 +18,22 @@ export interface ProgramContext {
 }
 
 export const json = (value: unknown) => JSON.stringify(value)
+
+const KEPT_KINDS: ReadonlySet<BindingKind> = new Set([BindingKind.Ref, BindingKind.Reactive])
+
+/**
+ * A script as it stands in the program: marked so an error can be traced to its line, every statement guarded, its
+ * data handed to the memory as it is declared. The lines stay the lines of the script.
+ */
+export function scriptSection(script: string, nodeId: string, scriptKey: string, scopeId: string): string {
+  const data = new Set(declarationsOf(script).flatMap(({ name, kind }) => (KEPT_KINDS.has(kind) ? [name] : [])))
+  const keep = (names: string[]) => {
+    const found = names.filter(name => data.has(name))
+    return found.length ? `;__keep(${scopeId}, { ${found.join(', ')} })` : ''
+  }
+  const body = guardStatements(script, `__reportFrom(${json(nodeId)}, ${json(scriptKey)})`, keep)
+  return `\n//#script ${scriptKey} ${nodeId}\n${body}\n//#end\n;__settle(${scopeId})\n`
+}
 
 export const scopeOf = (names: string[]) => `__scope({ ${names.join(', ')} })`
 

@@ -129,6 +129,8 @@ export function usePreviewSession({ project, activePage, editingPrefab, isPrevie
 
   return {
     resetPreview: () => (script.isScript.value ? script.restart() : preview.reset()),
+    /** Shows changed code without losing what was done; a project without code starts over. */
+    refreshPreview: () => (script.isScript.value ? script.refresh() : preview.reset()),
     startPreview,
     previewClick,
     previewInput,

@@ -122,6 +122,8 @@ export function createLanguageService() {
         // `warning` entries are bare words seen in the file, not something known to exist here.
         .filter(entry => entry.kind !== ts.ScriptElementKind.warning && entry.name.toLowerCase().startsWith(wanted))
         .filter(entry => !isSymbolMember(entry))
+        // Helpers of the declarations themselves.
+        .filter(entry => !entry.name.startsWith('__'))
         // The inference records a bare `x.` as a property with no name.
         .filter(entry => entry.name && entry.name !== '""')
         // A name already written in full is not offered again, so Enter starts a new line.

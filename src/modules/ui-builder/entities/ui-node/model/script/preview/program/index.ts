@@ -3,16 +3,11 @@
  * element), so they are real closures. Template expressions run inside `with` layers of those names, which unwraps
  * refs and lets `count = 1` write them, as a Vue template does.
  */
-import {
-  declarationsOf,
-  guardStatements,
-  splitImports,
-  syntaxProblemOfScript,
-} from '../../../../../../../../shared/lib/js-analysis'
+import { declarationsOf, syntaxProblemOfScript } from '../../../../../../../../shared/lib/js-analysis'
 import { helperSources, type HelperName } from '../../../expressionToJs'
 import type { Page, UiNode } from '../../../types'
-import type { RuntimeProblem } from '../protocol'
-import { json, scopeOf, type ProgramContext } from './context'
+import { GLOBAL_SCRIPT, type RuntimeProblem } from '../protocol'
+import { json, scriptSection, scopeOf, type ProgramContext } from './context'
 import { list } from './elements'
 
 export interface ProgramSources {
@@ -30,11 +25,11 @@ export function buildProgram({ globalScript, pages, layout }: ProgramSources): P
   const problems: RuntimeProblem[] = []
   const helpers = new Set<HelperName>()
   const serial = { next: 0 }
-  const readable = (script: string, where: string, nodeId = '') => {
+  const readable = (script: string, where: string, scriptKey: string, scopeId: string) => {
     const problem = syntaxProblemOfScript(script)
-    if (problem) problems.push({ nodeId, message: `${where}: ${problem}` })
+    if (problem) problems.push({ nodeId: '', message: `${where}: ${problem}` })
     // One failing statement must not take the whole page with it.
-    return problem ? '' : guardStatements(splitImports(script).body, `__reportFrom(${json(nodeId)})`)
+    return problem ? '' : scriptSection(script, '', scriptKey, scopeId)
   }
   const namesOf = (script: string) => declarationsOf(script).map(binding => binding.name)
   const root = (layers: string[], key: string): ProgramContext => ({
@@ -47,10 +42,10 @@ export function buildProgram({ globalScript, pages, layout }: ProgramSources): P
     serial,
   })
 
-  const global = readable(globalScript, 'Global code')
+  const global = readable(globalScript, 'Global code', GLOBAL_SCRIPT, json('global'))
   const globalNames = global ? namesOf(globalScript) : []
   const pageCode = pages.map(page => {
-    const body = readable(page.script ?? '', `Code of the page “${page.name}”`)
+    const body = readable(page.script ?? '', `Code of the page “${page.name}”`, page.id, json(`page:${page.id}`))
     const names = body ? namesOf(page.script!) : []
     return `__page(${json(page.id)}, ${json(page.path)}, () => {
 ${body}
@@ -60,7 +55,8 @@ return () => ${list(root(['__g', '__p'], json(page.id)), [page.root])}[0]
 })`
   })
   const layoutCode = layout ? `__layout(() => ${list(root(['__g'], "'layout'"), [layout])}[0])` : ''
-  const code = [global, `;const __g = ${scopeOf(globalNames)}`, '__expose(__g)', ...pageCode, layoutCode].join('\n')
+  const globalCode = [global, `;const __g = ${scopeOf(globalNames)}`, '__expose(__g)']
+  const code = [...globalCode, ...pageCode, layoutCode].join('\n')
   const helperCode = helperSources(helpers).join('\n')
   return { code: `${helperCode}\n${code}`, problems }
 }

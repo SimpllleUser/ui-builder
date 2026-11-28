@@ -7,8 +7,19 @@ import { walkNodes } from '../../treeUtils'
 import type { Page, Prefab, Project, UiNode } from '../../types'
 import { isScriptProject } from '../logicMode'
 import { buildProgram } from './program'
-import { HostMessage, WorkerMessage, type MockSource, type RenderPayload, type RuntimeProblem } from './protocol'
-import runtimeSource from './runtime.js?raw'
+import {
+  HostMessage,
+  WorkerMessage,
+  type MockSource,
+  type RenderPayload,
+  type RuntimeProblem,
+  type Memory,
+} from './protocol'
+import elementsSource from './runtime/elements.js?raw'
+import mainSource from './runtime/main.js?raw'
+import memorySource from './runtime/memory.js?raw'
+import problemsSource from './runtime/problems.js?raw'
+import valuesSource from './runtime/values.js?raw'
 
 interface ScriptPreviewSources {
   project: Ref<Project>
@@ -21,10 +32,14 @@ interface ScriptPreviewSources {
 const RUNTIME = [
   `const HostMessage = ${JSON.stringify(HostMessage)}`,
   `const WorkerMessage = ${JSON.stringify(WorkerMessage)}`,
-  runtimeSource,
+  valuesSource,
+  memorySource,
+  problemsSource,
+  elementsSource,
+  mainSource,
 ].join('\n')
 
-const NOTHING: RenderPayload = { tree: null, pageId: '', variables: [], state: {}, problems: [], logs: [] }
+const NOTHING: RenderPayload = { tree: null, pageId: '', variables: [], state: {}, memory: {}, problems: [], logs: [] }
 
 export function useScriptPreview({ project, activePage, editingPrefab, isPreviewMode }: ScriptPreviewSources) {
   const isScript = computed(() => isScriptProject(project.value))
@@ -66,8 +81,8 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
       ]),
     )
 
-  /** Runs the code from the start, with nothing left of the run before. */
-  const restart = () => {
+  /** Runs the code from the start; `from` is the page it opens on and the data it takes over. */
+  const launch = (from: { pageId: string; carried?: Memory }) => {
     const program = sources()
     const { code, problems } = buildProgram(program)
     const roots = [...program.pages.map(page => page.root), ...(program.layout ? [program.layout] : [])]
@@ -77,9 +92,13 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
     failure.value = ''
     message.value = null
     run.value++
-    const pageId = program.pages.some(page => page.id === startPageId) ? startPageId : program.pages[0].id
-    return channel.restart({ type: HostMessage.Start, code, pageId, sources: mocks() })
+    const pageId = program.pages.some(page => page.id === from.pageId) ? from.pageId : program.pages[0].id
+    return channel.restart({ type: HostMessage.Start, code, pageId, sources: mocks(), carried: from.carried })
   }
+  /** Back to how the preview began, with nothing left of what was done. */
+  const restart = () => launch({ pageId: startPageId })
+  /** Runs changed code where the person is, keeping the data whose starting value did not change. */
+  const refresh = () => launch({ pageId: output.value.pageId || startPageId, carried: output.value.memory })
   /** A preview starts on the page being edited. */
   const start = () => {
     startPageId = activePage.value.id
@@ -112,6 +131,7 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
     run,
     open,
     restart,
+    refresh,
     elements,
     message,
     failure,

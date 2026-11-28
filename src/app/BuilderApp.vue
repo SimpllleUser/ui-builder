@@ -5,12 +5,14 @@ import {
   useUiTreeStore,
   ROOT_NODE_ID,
   type TemplateKind,
+  isScriptProject,
 } from '../modules/ui-builder/entities/ui-node'
 import { PanelSide } from './shell/panelSide'
-import { defineAsyncComponent, provide, ref, watch } from 'vue'
+import { defineAsyncComponent, provide, ref, watch, computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ComponentsPalette } from '../modules/ui-builder/widgets/components-palette'
 import { MainCanvas } from '../modules/ui-builder/widgets/main-canvas'
+import { loadScriptPanel, useScriptPanel } from '../modules/ui-builder/features/edit-script'
 import { SidebarTree } from '../modules/ui-builder/widgets/sidebar-tree'
 import { TemplateSettingsDialog } from '../modules/ui-builder/features/add-template'
 import { CodeExportDialog } from '../modules/ui-builder/widgets/code-export'
@@ -35,6 +37,9 @@ import { useClipboardShortcuts } from '../modules/ui-builder/features/copy-paste
 const props = defineProps<{ session: ProjectSession }>()
 const emit = defineEmits<{ openProjects: [dialog: ProjectDialog] }>()
 const store = useUiTreeStore()
+const ScriptPanel = defineAsyncComponent(loadScriptPanel)
+const { panel: codePanel } = useScriptPanel()
+const isCodePanelShown = computed(() => codePanel.isOpen && isScriptProject(store.project))
 const narrow = useMediaQuery('(max-width: 1100px)')
 const modifierKey = platformModifierKey()
 const designTab = useDesignTabPreference()
@@ -254,7 +259,10 @@ useEditorShortcuts({
         @keydown.right.prevent="resize(PanelSide.Left, 20)"
       />
       <main class="canvas-region">
-        <MainCanvas @open-components="openComponents" @add-template="addTemplate" />
+        <div class="canvas-region__canvas">
+          <MainCanvas @open-components="openComponents" @add-template="addTemplate" />
+        </div>
+        <ScriptPanel v-if="isCodePanelShown" :project-id="session.currentProject.value?.id ?? ''" />
       </main>
       <div
         v-if="rightFull && !narrow && showChrome"
@@ -409,8 +417,14 @@ useEditorShortcuts({
   flex-shrink: 0;
 }
 .canvas-region {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+}
+.canvas-region__canvas {
+  flex: 1;
   min-height: 0;
 }
 .editor-panel--animated {

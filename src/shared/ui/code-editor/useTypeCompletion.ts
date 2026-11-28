@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import type { CompletionItem, Description, TypeClient } from '../../../../../shared/lib/js-language'
+import type { CompletionItem, Description, TypeClient } from '../../lib/js-language'
 
 /** Completion opens by itself while a name or a member is being typed. */
 const TYPING_MEMBER_OR_NAME = /(?:[A-Za-z_$][\w$]*|[\w$)\]'"`]\??\.)$/

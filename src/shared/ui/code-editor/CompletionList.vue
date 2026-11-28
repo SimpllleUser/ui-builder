@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { CompletionKind, type CompletionItem, type Description } from '../../../../../shared/lib/js-language'
+import { CompletionKind, type CompletionItem, type Description } from '../../lib/js-language'
 
 const ICONS: Record<CompletionKind, string> = {
   [CompletionKind.Method]: 'mdi-cube-outline',
@@ -46,7 +46,7 @@ watch(
       left: `max(0px, min(calc(12px + ${column}ch - ${scrollLeft}px), 100% - var(--popup-width)))`,
     }"
   >
-    <ul ref="list" class="completion__options" role="listbox" aria-label="Підказки">
+    <ul ref="list" class="completion__options" role="listbox" aria-label="Suggestions">
       <li
         v-for="(item, index) in items"
         :key="item.label"

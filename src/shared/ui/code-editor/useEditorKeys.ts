@@ -8,7 +8,7 @@ import {
   typePair,
   type CompletionItem,
   type TextEdit,
-} from '../../../../../shared/lib/js-language'
+} from '../../lib/js-language'
 import type { useTypeCompletion } from './useTypeCompletion'
 
 const INDENT = '  '
@@ -110,6 +110,7 @@ export function useEditorKeys({ field, text, completion, sync, commit }: EditorK
     const handle = handlerOf(event)
     if (!handle) return
     event.preventDefault()
+    event.stopPropagation()
     handle()
   }
 

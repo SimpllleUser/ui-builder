@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import EmptyState from '../../../../../shared/ui/EmptyState.vue'
 import ComputedVariables from './ComputedVariables.vue'
-import { ScriptButton, ScriptLevel } from '../../../features/edit-script'
+import { ScriptButton } from '../../../features/edit-script'
 import DataSourceFields from './DataSourceFields.vue'
 import { computed, ref } from 'vue'
 import {
   findVariableUsages,
   isComputed,
   isScriptProject,
+  ScriptLevel,
   variableNames,
   parseLiteral,
   useUiTreeStore,

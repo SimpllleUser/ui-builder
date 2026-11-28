@@ -1,7 +1,5 @@
 import {
   declarationsOf,
-  guardStatements,
-  splitImports,
   syntaxProblemOfExpression,
   syntaxProblemOfScript,
 } from '../../../../../../../../shared/lib/js-analysis'
@@ -11,7 +9,7 @@ import { BranchKind, EventName } from '../../../enums'
 import { isForm } from '../../../forms'
 import { loopNames } from '../../scope'
 import type { UiNode } from '../../../types'
-import { json, nextName, scopeOf, within, type ProgramContext } from './context'
+import { json, nextName, scopeOf, within, type ProgramContext, scriptSection } from './context'
 import { binding, expression } from './expressions'
 import { handler } from './handlers'
 
@@ -50,7 +48,7 @@ function withScript(context: ProgramContext, node: UiNode, keyName: string) {
   // The repeat names come from holders that follow the list.
   const run = context.holders.reduceRight(
     (code, holder) => `with (${holder}) { ${code} }`,
-    `{ ${guardStatements(splitImports(script).body, `__reportFrom(${json(node.id)})`)}\n; return ${scopeOf(names)} }`,
+    `{ ${scriptSection(script, node.id, node.id, `'element:' + ${keyName}`)}\n; return ${scopeOf(names)} }`,
   )
   const setup = `const ${layer} = __instance(${keyName}, ${json(node.id)}, () => { ${run} })\n`
   return { inner: { ...context, layers: [...context.layers, layer] }, setup }

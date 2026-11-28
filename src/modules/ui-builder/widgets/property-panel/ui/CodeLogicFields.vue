@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { BranchKind, loopNames, useUiTreeStore, type UiNode } from '../../../entities/ui-node'
-import { ScriptButton, ScriptLevel } from '../../../features/edit-script'
+import { BranchKind, loopNames, ScriptLevel, useUiTreeStore, type UiNode } from '../../../entities/ui-node'
+import { ScriptButton } from '../../../features/edit-script'
 import { syntaxProblemOfExpression } from '../../../../../shared/lib/js-analysis'
 import { useCheckedDrafts } from '../../../../../shared/lib/useCheckedDrafts'
 
@@ -86,7 +86,7 @@ const loopFields = computed(() => [
         @keydown.enter="drafts.commit(item.field)"
       />
     </template>
-    <ScriptButton :level="ScriptLevel.Element" :node-id="node.id" />
+    <ScriptButton :level="ScriptLevel.Element" />
   </div>
 </template>
 

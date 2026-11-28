@@ -1,2 +1,5 @@
 export { default as ScriptButton } from './ui/ScriptButton.vue'
-export { ScriptLevel } from './model/scriptLevel'
+export { useScriptPanel } from './model/useScriptPanel'
+export { useOpenProblem } from './model/useOpenProblem'
+/** Loaded when first opened: it brings TypeScript with it. */
+export const loadScriptPanel = () => import('./ui/ScriptPanel.vue')

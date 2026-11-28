@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { highlightJs, markRanges, type TypeClient, type TypeProblem } from '../../../../../shared/lib/js-language'
-import { useEditorKeys } from '../model/useEditorKeys'
-import { useHover } from '../model/useHover'
-import { useTypeCompletion } from '../model/useTypeCompletion'
+import { highlightJs, markRanges, type TypeClient, type TypeProblem } from '../../lib/js-language'
+import { useEditorKeys } from './useEditorKeys'
+import { useHover } from './useHover'
+import { useTypeCompletion } from './useTypeCompletion'
 import CompletionList from './CompletionList.vue'
 import EditorHoverCard from './EditorHoverCard.vue'
 

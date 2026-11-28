@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useUiTreeStore } from '../../../entities/ui-node'
+import { useOpenProblem } from '../../../features/edit-script'
 
 /** What went wrong while the code of a project ran in Preview, and what it printed. */
 const store = useUiTreeStore()
 const nameOf = (nodeId: string) => store.scriptElements.get(nodeId)?.name
+const openProblem = useOpenProblem()
 </script>
 
 <template>
@@ -25,7 +27,10 @@ const nameOf = (nodeId: string) => store.scriptElements.get(nodeId)?.name
   >
     <ul>
       <li v-for="(problem, index) in store.scriptProblems" :key="index">
-        <button v-if="nameOf(problem.nodeId)" type="button" @click="store.selectNode(problem.nodeId)">
+        <button v-if="problem.script && problem.line" type="button" @click="openProblem(problem.script, problem.line)">
+          Line {{ problem.line }}:
+        </button>
+        <button v-else-if="nameOf(problem.nodeId)" type="button" @click="store.selectNode(problem.nodeId)">
           {{ nameOf(problem.nodeId) }}:
         </button>
         {{ problem.message }}

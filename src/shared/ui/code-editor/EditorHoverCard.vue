@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Hover } from '../model/useHover'
+import type { Hover } from './useHover'
 
 /** What the mouse rests on: its type, and what is wrong there. */
 defineProps<{ hover: Hover; scrollLeft: number }>()

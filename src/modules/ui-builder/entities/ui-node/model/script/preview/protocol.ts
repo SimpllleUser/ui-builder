@@ -31,12 +31,22 @@ export interface ResolvedNode {
   page?: ResolvedNode
 }
 
+/** The key of the global script; a page's script goes by the page's id and an element's by the element's. */
+export const GLOBAL_SCRIPT = 'global'
+
 export interface RuntimeProblem {
   nodeId: string
   message: string
+  /** Which script it is in, and on which line, when a statement of a script failed. */
+  script?: string
+  line?: number
 }
 
+/** What each script's data held at the start of the run and holds now, as JSON, by scope and name. */
+export type Memory = Record<string, Record<string, { initial: string; current: string }>>
+
 export interface RenderPayload {
+  memory: Memory
   tree: ResolvedNode | null
   pageId: string
   variables: Array<{ name: string; value: string }>

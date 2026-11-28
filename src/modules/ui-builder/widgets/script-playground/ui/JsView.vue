@@ -3,7 +3,7 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { createTypeClient } from '../../../../../shared/lib/js-language'
 import { RecordKind } from '../../../../../shared/lib/js-sandbox'
 import { SAMPLE_CODE } from '../model/sample'
-import JsEditor from './JsEditor.vue'
+import { JsEditor, LineNumbers, useTypeCheck } from '../../../../../shared/ui/code-editor'
 import JsScenarios from './JsScenarios.vue'
 import JsSnippetBar from './JsSnippetBar.vue'
 import JsTimeline from './JsTimeline.vue'
@@ -12,7 +12,6 @@ import JsWatchers from './JsWatchers.vue'
 import { useJsRun } from '../model/useJsRun'
 import { useLineNotes } from '../model/useLineNotes'
 import { useSnippets } from '../model/useSnippets'
-import { useTypeCheck } from '../model/useTypeCheck'
 import './field.css'
 
 /** False while another tab of the page is shown. */
@@ -74,17 +73,7 @@ const lineAt = (position: number) => code.value.slice(0, position).split('\n').l
     />
 
     <div class="code">
-      <ol class="code__numbers" aria-hidden="true">
-        <li
-          v-for="(_, index) in notes"
-          :key="index"
-          class="code__number"
-          :class="{ 'code__row--active': index + 1 === activeLine }"
-          @click="goTo(index + 1)"
-        >
-          {{ index + 1 }}
-        </li>
-      </ol>
+      <LineNumbers :count="notes.length" :active-line="activeLine" @pick="goTo" />
       <JsEditor
         :key="snippetId"
         ref="editor"
@@ -168,26 +157,8 @@ const lineAt = (position: number) => code.value.slice(0, position).split('\n').l
   font-family: 'JetBrains Mono Variable', monospace;
   font-size: 13px;
 }
-.code__numbers {
-  padding: var(--code-padding) 0;
-  list-style: none;
-  text-align: right;
-  user-select: none;
-  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-}
-.code__number {
-  min-width: 36px;
-  height: var(--code-line);
-  padding: 0 8px;
-  line-height: var(--code-line);
-  color: rgba(var(--v-theme-on-surface), 0.4);
-  cursor: pointer;
-}
 .code__row--active {
   background: rgba(var(--v-theme-on-surface), 0.09);
-}
-.code__number.code__row--active {
-  color: rgb(var(--v-theme-on-surface));
 }
 .code__notes {
   min-width: 0;
