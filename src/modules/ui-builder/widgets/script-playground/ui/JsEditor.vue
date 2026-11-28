@@ -1,32 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import {
-  CompletionKind,
-  deletePair,
-  highlightJs,
-  markRanges,
-  newLine,
-  shiftLines,
-  toggleComment,
-  typePair,
-  type CompletionItem,
-  type TextEdit,
-  type TypeClient,
-  type TypeProblem,
-} from '../../../../../shared/lib/js-language'
+import { computed, ref, watch } from 'vue'
+import { highlightJs, markRanges, type TypeClient, type TypeProblem } from '../../../../../shared/lib/js-language'
+import { useEditorKeys } from '../model/useEditorKeys'
 import { useHover } from '../model/useHover'
 import { useTypeCompletion } from '../model/useTypeCompletion'
+import CompletionList from './CompletionList.vue'
+import EditorHoverCard from './EditorHoverCard.vue'
 
-const INDENT = '  '
 const MOVING_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
-const ICONS: Record<CompletionKind, string> = {
-  [CompletionKind.Method]: 'mdi-cube-outline',
-  [CompletionKind.Property]: 'mdi-key-variant',
-  [CompletionKind.Variable]: 'mdi-variable',
-  [CompletionKind.Function]: 'mdi-function-variant',
-  [CompletionKind.Keyword]: 'mdi-code-tags',
-  [CompletionKind.Type]: 'mdi-shape-outline',
-}
 
 const props = defineProps<{
   /** Errors of the run, by one-based line. */
@@ -43,16 +24,8 @@ const field = ref<HTMLTextAreaElement>()
 const cursor = ref(0)
 const scrollLeft = ref(0)
 const lines = computed(() => markRanges(highlightJs(text.value), props.typeProblems))
-const {
-  items: suggestions,
-  selected,
-  current,
-  description,
-  open,
-  close,
-  move,
-} = useTypeCompletion(props.types, text, cursor)
-
+const completion = useTypeCompletion(props.types, text, cursor)
+const { items: suggestions, selected, current, description, close } = completion
 const {
   hover,
   move: onMouseMove,
@@ -65,14 +38,6 @@ const {
   runErrors: () => props.errors,
 })
 
-const list = ref<HTMLElement>()
-const popup = ref<HTMLElement>()
-watch(selected, () => list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }), {
-  flush: 'post',
-})
-// Near the bottom of the window the list would open out of sight.
-watch(suggestions, () => popup.value?.scrollIntoView({ block: 'nearest' }), { flush: 'post' })
-
 const anchor = computed(() => {
   const before = text.value.slice(0, current.value?.from ?? cursor.value).split('\n')
   return { row: before.length - 1, column: before[before.length - 1].length }
@@ -82,6 +47,8 @@ const sync = () => {
   cursor.value = field.value?.selectionStart ?? 0
   scrollLeft.value = field.value?.scrollLeft ?? 0
 }
+const { type, insert, handleKey } = useEditorKeys({ field, text, completion, sync, commit: () => emit('commit') })
+
 const reportLine = () => emit('line', text.value.slice(0, cursor.value).split('\n').length)
 // Only after the cursor moves, so a line chosen from outside is not overridden by an old position.
 watch(cursor, reportLine)
@@ -90,12 +57,10 @@ watch(cursor, reportLine)
 const goTo = (line: number) => {
   const input = field.value
   if (!input) return
-  const position = text.value
-    .split('\n')
-    .slice(0, line - 1)
-    .join('\n').length
+  const before = text.value.split('\n').slice(0, line - 1)
+  const position = before.reduce((total, item) => total + item.length + 1, 0)
   input.focus({ preventScroll: true })
-  input.setSelectionRange(position + (line > 1 ? 1 : 0), position + (line > 1 ? 1 : 0))
+  input.setSelectionRange(position, position)
   close()
   sync()
   reportLine()
@@ -103,92 +68,9 @@ const goTo = (line: number) => {
 }
 defineExpose({ goTo })
 
-/** Set while the editor itself writes, so that it does not open the completion for its own text. */
-let isReplacing = false
-const type = () => {
-  text.value = field.value?.value ?? ''
-  sync()
-  if (!isReplacing) open()
-}
-const replace = async (inserted: string, from?: number, to?: number) => {
-  const input = field.value
-  if (!input) return
-  input.setSelectionRange(from ?? input.selectionStart, to ?? input.selectionEnd)
-  isReplacing = true
-  // Deprecated, but still the only way to change a field so that Ctrl/⌘+Z can take it back.
-  const isTyped = document.execCommand(inserted ? 'insertText' : 'delete', false, inserted)
-  if (!isTyped) input.setRangeText(inserted, input.selectionStart, input.selectionEnd, 'end')
-  isReplacing = false
-  text.value = input.value
-  await nextTick()
-  sync()
-}
-const insert = (item: CompletionItem) => {
-  close()
-  field.value?.focus()
-  return replace(item.insert, item.from, item.to)
-}
-/** Writes an edit worked out from the text, or only moves the cursor. */
-const apply = async ({ from, to, text: inserted, selectionStart, selectionEnd }: TextEdit) => {
-  if (inserted || from !== to) await replace(inserted, from, to)
-  field.value?.setSelectionRange(selectionStart, selectionEnd)
-  sync()
-}
-const editWith = (work: (code: string, start: number, end: number) => TextEdit | null): (() => void) | undefined => {
-  const input = field.value
-  if (!input) return undefined
-  const edit = work(text.value, input.selectionStart, input.selectionEnd)
-  if (!edit) return undefined
-  return () => {
-    close()
-    apply(edit)
-  }
-}
-/** Tab moves selected lines instead of replacing them; with nothing to move out, Shift+Tab leaves as usual. */
-const shift = (isOutdent: boolean) => {
-  const input = field.value
-  if (!isOutdent && input && input.selectionStart === input.selectionEnd) return () => replace(INDENT)
-  return editWith((code, start, end) => shiftLines(code, start, end, isOutdent))
-}
-
-const listKeys: Record<string, () => void> = {
-  Enter: () => current.value && insert(current.value),
-  Tab: () => current.value && insert(current.value),
-  ArrowUp: () => move(-1),
-  ArrowDown: () => move(1),
-  Escape: close,
-}
-
-const editorKey = (event: KeyboardEvent): (() => void) | undefined => {
-  const isCommand = event.ctrlKey || event.metaKey
-  if (event.key === 'Enter' && isCommand) return () => (close(), emit('commit'))
-  if (event.code === 'Space' && event.ctrlKey)
-    return () => {
-      sync()
-      open(true)
-    }
-  if (isCommand && event.code === 'Slash') return editWith(toggleComment)
-  // Before the check below: on some layouts brackets are typed with Alt, which Windows reports with Ctrl.
-  if (!event.metaKey && (!event.ctrlKey || event.altKey) && !event.isComposing && event.key.length === 1) {
-    const paired = editWith((code, start, end) => typePair(code, start, end, event.key))
-    if (paired) return paired
-  }
-  if (isCommand || event.altKey) return undefined
-  if (event.key === 'Backspace') return editWith(deletePair)
-  if (event.key === 'Tab' && event.shiftKey) return shift(true)
-  if (event.shiftKey) return undefined
-  if (current.value && listKeys[event.key]) return listKeys[event.key]
-  if (event.key === 'Enter') return editWith(newLine)
-  if (event.key === 'Tab') return shift(false)
-  return undefined
-}
-
 const onKeydown = (event: KeyboardEvent) => {
   hideHover()
-  const handle = editorKey(event)
-  if (!handle) return
-  event.preventDefault()
-  handle()
+  handleKey(event)
 }
 const onKeyup = (event: KeyboardEvent) => {
   if (MOVING_KEYS.has(event.key)) close()
@@ -240,48 +122,17 @@ const onClick = () => {
       @mousemove="onMouseMove"
       @mouseleave="hideHover"
     />
-    <div
-      v-if="hover && !suggestions.length"
-      class="editor__hover"
-      role="tooltip"
-      :style="{
-        top: `calc(var(--code-padding) + ${hover.row + 1} * var(--code-line))`,
-        left: `max(0px, min(calc(12px + ${hover.column}ch - ${scrollLeft}px), 100% - 420px))`,
-      }"
-    >
-      <div v-if="hover.runError" class="text-error">{{ hover.runError }}</div>
-      <div v-for="message in hover.typeErrors" :key="message" class="text-warning">{{ message }}</div>
-      <div v-if="hover.type">{{ hover.type }}</div>
-      <div v-if="hover.documentation" class="editor__hover-docs">{{ hover.documentation }}</div>
-    </div>
-    <div
+    <EditorHoverCard v-if="hover && !suggestions.length" :hover="hover" :scroll-left="scrollLeft" />
+    <CompletionList
       v-if="suggestions.length"
-      ref="popup"
-      class="editor__popup"
-      :style="{
-        top: `calc(var(--code-padding) + ${anchor.row + 1} * var(--code-line))`,
-        left: `max(0px, min(calc(12px + ${anchor.column}ch - ${scrollLeft}px), 100% - var(--popup-width)))`,
-      }"
-    >
-      <ul ref="list" class="editor__options" role="listbox" aria-label="Підказки">
-        <li
-          v-for="(suggestion, index) in suggestions"
-          :key="suggestion.label"
-          class="editor__option"
-          role="option"
-          :aria-selected="index === selected"
-          @mousedown.prevent
-          @click="insert(suggestion)"
-        >
-          <VIcon :icon="ICONS[suggestion.kind]" size="14" />
-          <span>{{ suggestion.label }}</span>
-        </li>
-      </ul>
-      <div v-if="description" class="editor__description">
-        <div>{{ description.signature }}</div>
-        <p v-if="description.documentation">{{ description.documentation }}</p>
-      </div>
-    </div>
+      :items="suggestions"
+      :selected="selected"
+      :description="description"
+      :row="anchor.row"
+      :column="anchor.column"
+      :scroll-left="scrollLeft"
+      @pick="insert"
+    />
   </div>
 </template>
 
@@ -353,64 +204,5 @@ const onClick = () => {
 }
 .editor__input:focus-visible {
   outline: none;
-}
-/* Only to be read: the mouse goes through it to the code. */
-.editor__hover {
-  position: absolute;
-  z-index: 2;
-  width: max-content;
-  max-width: min(420px, 100%);
-  max-height: 200px;
-  overflow: hidden;
-  padding: 4px 8px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
-  border-radius: 6px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-.editor__hover-docs {
-  opacity: 0.7;
-}
-.editor__popup {
-  --popup-width: 380px;
-  position: absolute;
-  z-index: 2;
-  width: var(--popup-width);
-  max-width: 100%;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
-  border-radius: 6px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-}
-.editor__options {
-  max-height: 180px;
-  overflow-y: auto;
-  list-style: none;
-}
-.editor__description {
-  max-height: 100px;
-  overflow-y: auto;
-  padding: 4px 8px;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.15);
-  font-size: 12px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.editor__description p {
-  opacity: 0.7;
-}
-.editor__option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  cursor: pointer;
-}
-.editor__option[aria-selected='true'] {
-  background: rgba(var(--v-theme-primary), 0.28);
 }
 </style>

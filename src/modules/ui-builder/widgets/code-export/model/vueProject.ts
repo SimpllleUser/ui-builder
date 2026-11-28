@@ -114,6 +114,8 @@ function buildScriptProject(sources: VueProjectSources, name: string): ExportedP
   files['src/router/index.js'] = routerSource(routes)
   files['src/App.vue'] = usesMessages ? withMessages(appComponent(project)) : appComponent(project)
   if (usesMessages) files['src/stores/messages.js'] = messagesStoreSource
+  for (const [source, { url }] of Object.entries(project.sources ?? {}))
+    Object.assign(files, mockFiles(url, project.state[source]))
   files['src/main.js'] = mainSource(styles, usesPinia)
   files['package.json'] = packageJson(name, themeCss, usesPinia)
   files['README.md'] = readme(sources.name)

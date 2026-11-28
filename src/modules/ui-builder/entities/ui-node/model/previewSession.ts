@@ -9,6 +9,8 @@ import { previewReach } from './previewReach'
 import { usePreviewRuntime } from './previewRuntime'
 import { snapshotPreview } from './previewSnapshot'
 import type { Scope } from './runtime'
+import { createScriptAgent } from './script/preview/agent'
+import { useScriptPreview } from './script/preview/useScriptPreview'
 import { resolveTableData } from './tableBindings'
 import { findNodeById, findPath, walkNodes } from './treeUtils'
 import type { Page, Prefab, Project, UiAction, UiNode } from './types'
@@ -24,11 +26,22 @@ interface PreviewSources {
 /** Preview of what is being edited, and what a person can do in it: the editor draws it, agents drive it. */
 export function usePreviewSession({ project, activePage, editingPrefab, isPreviewMode, setNotice }: PreviewSources) {
   const preview = usePreviewRuntime({ project, activePage, isPreviewMode, setNotice })
+  /** A project with code runs it instead; its page is then what that run says. */
+  const script = useScriptPreview({ project, activePage, editingPrefab, isPreviewMode })
   /** Starts Preview at once, so what follows already sees the starting values. */
   const startPreview = () => {
+    if (script.isScript.value) return void script.open()
     isPreviewMode.value = true
     preview.start()
   }
+  const scriptPage = computed(
+    () => project.value.pages.find(page => page.id === script.pageId.value) ?? activePage.value,
+  )
+  const scriptAgent = createScriptAgent({ project, activePage, isPreviewMode, preview: script })
+  const previewPageId = computed({
+    get: () => (script.isScript.value ? script.pageId.value : preview.pageId.value),
+    set: id => (script.isScript.value ? script.navigate(id) : (preview.pageId.value = id)),
+  })
   /** What Preview draws: a component being edited with its default parameters, otherwise the layout or the page. */
   const previewRoot = computed(() =>
     editingPrefab.value
@@ -115,7 +128,7 @@ export function usePreviewSession({ project, activePage, editingPrefab, isPrevie
   const startingState = computed(() => createRuntimeState(project.value.state, project.value.computed))
 
   return {
-    resetPreview: preview.reset,
+    resetPreview: () => (script.isScript.value ? script.restart() : preview.reset()),
     startPreview,
     previewClick,
     previewInput,
@@ -123,12 +136,22 @@ export function usePreviewSession({ project, activePage, editingPrefab, isPrevie
     startingState,
     describePreview,
     runtimeState: preview.state,
-    previewPageId: preview.pageId,
-    previewPage: preview.page,
+    previewPageId,
+    previewPage: computed(() => (script.isScript.value ? scriptPage.value : preview.page.value)),
     previewRoot,
     navigate: preview.navigate,
-    previewMessage: preview.message,
-    previewRun: preview.run,
+    previewMessage: computed(() => (script.isScript.value ? script.message.value : preview.message.value)),
+    previewRun: computed(() => (script.isScript.value ? script.run.value : preview.run.value)),
+    scriptAgent,
+    scriptTree: script.tree,
+    scriptElements: script.elements,
+    scriptVariables: script.variables,
+    scriptProblems: script.problems,
+    scriptFailure: script.failure,
+    scriptLogs: script.logs,
+    dispatchScriptEvent: script.dispatch,
+    writeScriptModel: script.write,
+    registerScriptForm: script.registerForm,
     runActions: preview.runActions,
     runAppearActions: preview.runAppearActions,
     dispatchAction: (action: UiAction) => preview.runActions([action]),

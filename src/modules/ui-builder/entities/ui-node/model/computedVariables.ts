@@ -1,7 +1,7 @@
 import { evaluateExpression, expressionError, expressionVariables } from './expression'
-import { isScriptProject } from './logicMode'
+import { isScriptProject } from './script/logicMode'
 import { cloneNode } from './nodeUtils'
-import { globalBindings } from './scriptScope'
+import { globalBindings } from './script/scope'
 import type { Project } from './types'
 
 type Values = Record<string, unknown>

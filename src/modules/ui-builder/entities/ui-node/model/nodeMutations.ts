@@ -112,8 +112,8 @@ export interface NodeLogicPatch {
   events?: UiNodeEvents
   rules?: ValidationRule[]
   vShow?: string
-  /** An empty text takes the element out of the chain. */
-  branch?: BranchKind | ''
+  /** `null` takes the element out of the chain. */
+  branch?: BranchKind | null
   loop?: LoopNames
   script?: string
 }

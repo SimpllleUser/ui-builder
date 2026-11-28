@@ -1,6 +1,6 @@
 import { actionProblem } from './actions'
-import { isScriptProject } from './logicMode'
-import { auditScripts } from './scriptAudit'
+import { isScriptProject } from './script/logicMode'
+import { auditScripts } from './script/audit'
 import { behaviorOf } from './componentBehaviors'
 import { OUTLET_NODE_TYPE, TEXT_NODE_TYPE } from './constants'
 import { ActionType, IssueKind, IssueSeverity } from './enums'

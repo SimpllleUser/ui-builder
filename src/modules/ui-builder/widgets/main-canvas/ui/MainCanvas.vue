@@ -7,6 +7,8 @@ import {
   useUiTreeStore,
   type TemplateKind,
   NodeRenderer,
+  ScriptNodeRenderer,
+  isScriptProject,
   canvasDragTargetId,
   BREAKPOINT_WIDTHS,
 } from '../../../entities/ui-node'
@@ -17,6 +19,7 @@ import BreakpointSwitcher from './BreakpointSwitcher.vue'
 import PreviewMessage from './PreviewMessage.vue'
 import PreviewToolbar from './PreviewToolbar.vue'
 import PreviewFrame from './PreviewFrame.vue'
+import ScriptProblems from './ScriptProblems.vue'
 import CanvasEmptyState from './CanvasEmptyState.vue'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import MeasureOverlay from './MeasureOverlay.vue'
@@ -27,6 +30,8 @@ const emit = defineEmits<{ 'open-components': []; 'add-template': [kind: Templat
 const store = useUiTreeStore()
 const { rootNode, canUndo, canRedo, isPreviewMode, selectedNodeIds } = storeToRefs(store)
 const modifierKey = platformModifierKey()
+/** A project with code is previewed from what its run worked out. */
+const isRunningCode = computed(() => isPreviewMode.value && isScriptProject(store.project))
 const viewport = ref(1280)
 const zoom = ref(100)
 const canvas = ref<HTMLElement>()
@@ -141,10 +146,15 @@ const leaveCanvas = (event: DragEvent) => {
         add a parameter. Every instance follows these changes; Undo takes them back.
         <VBtn size="small" variant="text" class="ml-2" @click="store.stopEditingPrefab()">Done</VBtn>
       </VAlert>
+      <ScriptProblems v-if="isRunningCode" />
       <component :is="'style'">{{ previewStyles }}</component>
       <div class="canvas-device" :style="{ width: isPreviewMode ? undefined : canvasWidth }">
         <ThemeDefaultsProvider>
+          <template v-if="isRunningCode">
+            <ScriptNodeRenderer v-if="store.scriptTree" :key="store.previewRun" :resolved="store.scriptTree" />
+          </template>
           <NodeRenderer
+            v-else
             :key="`${store.editingPrefab?.prefabId}:${isPreviewMode ? store.previewRun : 'edit'}`"
             :node="isPreviewMode ? store.previewRoot : rootNode"
             :in-page="!!store.editingPrefab"

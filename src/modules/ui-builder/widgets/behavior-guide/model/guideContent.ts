@@ -138,10 +138,7 @@ export const GUIDE_SECTIONS: GuideSectionContent[] = [
           ['Remove from a list', 'Takes out the first entry equal to the value.'],
           ['Show a message', 'Shows a short message at the bottom of the screen. It may contain bindings.'],
           ['Reset the form', 'Puts the linked variables of the surrounding form back to their starting values.'],
-          [
-            'Run code',
-            'Only in a project with code: runs JavaScript such as add(item). Preview cannot run it yet; the exported code does.',
-          ],
+          ['Run code', 'Only in a project with code: runs JavaScript such as add(item).'],
         ],
       },
       paragraph(

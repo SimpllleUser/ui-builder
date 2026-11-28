@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { explainHiddenElements, useUiTreeStore, valueToText } from '../../../entities/ui-node'
+import { explainHiddenElements, isScriptProject, useUiTreeStore, valueToText } from '../../../entities/ui-node'
 import { PREVIEW_DEVICES } from '../model/previewDevices'
 
 const ZOOM_ITEMS = [50, 75, 100, 125].map(percent => ({ title: `${percent}%`, value: percent }))
@@ -9,11 +9,17 @@ const ZOOM_ITEMS = [50, 75, 100, 125].map(percent => ({ title: `${percent}%`, va
 const viewport = defineModel<number>('viewport', { required: true })
 const zoom = defineModel<number>('zoom', { required: true })
 const store = useUiTreeStore()
+const isScript = computed(() => isScriptProject(store.project))
 const variables = computed(() =>
-  Object.entries(store.runtimeState).map(([name, value]) => ({ name, value: valueToText(value) })),
+  isScript.value
+    ? store.scriptVariables
+    : Object.entries(store.runtimeState).map(([name, value]) => ({ name, value: valueToText(value) })),
 )
 // Why something is missing from the page: the elements a condition keeps out of sight right now.
-const hiddenElements = computed(() => explainHiddenElements(store.describePreview().hidden, store.runtimeState))
+// With code the conditions are worked out away from here, so there is nothing to explain them with yet.
+const hiddenElements = computed(() =>
+  isScript.value ? [] : explainHiddenElements(store.describePreview().hidden, store.runtimeState),
+)
 const pageItems = computed(() => store.pages.map(page => ({ title: page.name, subtitle: page.path, value: page.id })))
 </script>
 

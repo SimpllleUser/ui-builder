@@ -1,0 +1,57 @@
+/** Messages between the editor and the worker that runs a project's code. The worker is given both enums. */
+export enum HostMessage {
+  Start = 'start',
+  Event = 'event',
+  Model = 'model',
+  Navigate = 'navigate',
+}
+
+export enum WorkerMessage {
+  Render = 'render',
+  Notify = 'notify',
+  ResetForm = 'resetForm',
+}
+
+/** One element as it is right now. What it is made of stays in the project, under `id`. */
+export interface ResolvedNode {
+  id: string
+  /** Tells copies apart, and is what events are addressed to. */
+  key: string
+  text?: string
+  /** Only the properties that hold `{{ }}`. */
+  props?: Record<string, unknown>
+  model?: unknown
+  /** `v-show` is false. */
+  isHidden?: boolean
+  children: ResolvedNode[]
+  slots?: Record<string, ResolvedNode[]>
+  /** Slots drawn once per row, such as table cells. */
+  rows?: Record<string, Array<{ item: unknown; nodes: ResolvedNode[] }>>
+  /** The current page, where the shared layout shows it. */
+  page?: ResolvedNode
+}
+
+export interface RuntimeProblem {
+  nodeId: string
+  message: string
+}
+
+export interface RenderPayload {
+  tree: ResolvedNode | null
+  pageId: string
+  variables: Array<{ name: string; value: string }>
+  /** The same variables as plain values, for agents. */
+  state: Record<string, unknown>
+  problems: RuntimeProblem[]
+  logs: string[]
+}
+
+export interface ProgramPage {
+  id: string
+  path: string
+}
+
+export interface MockSource {
+  data: unknown
+  delayMs: number
+}

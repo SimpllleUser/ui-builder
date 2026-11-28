@@ -4,6 +4,7 @@ import { isNodeEmpty, isScriptProject, useUiTreeStore } from '../../../entities/
 import { mirrorStyles } from '../../../../../shared/lib/mirrorStyles'
 import { PREVIEW_FRAME_STYLE } from '../model/previewFrameStyle'
 import PreviewPage from './PreviewPage.vue'
+import ScriptProblems from './ScriptProblems.vue'
 
 const PREVIEW_HEIGHT = 800
 
@@ -36,15 +37,7 @@ const loadPreview = (event: Event) => {
 
 <template>
   <div class="preview-workspace">
-    <VAlert
-      v-if="isScript"
-      type="warning"
-      variant="tonal"
-      density="compact"
-      class="preview-empty"
-      title="Preview does not run code yet"
-      text="Elements are shown without their data. Running the code of a project arrives in the next stage; the code export works now."
-    />
+    <ScriptProblems v-if="isScript" />
     <VAlert
       v-if="previewPageEmpty"
       type="info"
