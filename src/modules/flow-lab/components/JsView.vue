@@ -1,71 +1,107 @@
 <script setup lang="ts">
-import { computed, onScopeDispose } from 'vue'
-import { createTypeClient, RecordKind, type RunRecord } from '../js'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { createTypeClient, RecordKind, SAMPLE_CODE } from '../js'
 import JsEditor from './JsEditor.vue'
+import JsScenarios from './JsScenarios.vue'
+import JsSnippetBar from './JsSnippetBar.vue'
+import JsTimeline from './JsTimeline.vue'
 import JsVariables from './JsVariables.vue'
 import JsWatchers from './JsWatchers.vue'
 import { useJsRun } from './useJsRun'
+import { useLineNotes } from './useLineNotes'
+import { useSnippets } from './useSnippets'
 import { useTypeCheck } from './useTypeCheck'
 
-/** How many results of one line are shown beside it: a loop produces many. */
-const SHOWN_PER_LINE = 5
+/** False while another tab of the page is shown. */
+const props = defineProps<{ isActive: boolean }>()
 
-const { isWaiting, code, mocks, output, problem, mockProblems, defaults, run, hasMocks, clearMocks, loadSample } =
-  useJsRun()
+const { library, active, code, select, add, rename, remove, removed, restore, saveScenario, removeScenario } =
+  useSnippets()
+const snippetId = computed(() => active.value.id)
+const { isWaiting, mocks, output, problem, mockProblems, defaults, run, stop, resume, hasMocks, clearMocks, setMocks } =
+  useJsRun(code, snippetId)
+watch(
+  () => props.isActive,
+  isActive => (isActive ? resume() : stop()),
+)
 
-// One TypeScript worker for both the completion and the type errors.
+// One TypeScript worker for the completion, the hover and the type errors.
 const types = createTypeClient()
 onScopeDispose(() => types.dispose())
 const typeProblems = useTypeCheck(types, code)
-const lineAt = (position: number) => code.value.slice(0, position).split('\n').length
 
-const problems = computed<RunRecord[]>(() => {
-  const failures = output.value.records.filter(record => record.kind === RecordKind.Error)
-  return problem.value ? [{ kind: RecordKind.Error, ...problem.value, text: problem.value.message }] : failures
-})
-const errorLines = computed(() => new Set(problems.value.map(item => item.line)))
+const { notes, problems } = useLineNotes(code, output, problem)
+const errors = computed(() => new Map(problems.value.map(item => [item.line, item.text])))
 const logs = computed(() => output.value.records.filter(record => record.kind === RecordKind.Log))
 
-interface LineNote {
-  text: string
-  kind?: RecordKind
-}
-
-const notes = computed<LineNote[]>(() => {
-  const byLine = new Map<number, RunRecord[]>()
-  // While the code cannot be run, errors of the last run no longer belong to these lines.
-  const records = problem.value
-    ? [...output.value.records.filter(record => record.kind !== RecordKind.Error), ...problems.value]
-    : output.value.records
-  for (const record of records) byLine.set(record.line, [...(byLine.get(record.line) ?? []), record])
-  return code.value.split('\n').map((_, index) => {
-    const found = byLine.get(index + 1)
-    if (!found) return { text: '' }
-    const failure = found.find(record => record.kind === RecordKind.Error)
-    if (failure) return { text: failure.text, kind: failure.kind }
-    const shown = found.slice(-SHOWN_PER_LINE).map(record => record.text)
-    const hidden = found.length - shown.length
-    const { kind } = found[found.length - 1]
-    return { text: `${hidden ? `…ще ${hidden}, ` : ''}${shown.join(', ')}`, kind }
-  })
-})
+const activeLine = ref(1)
+const editor = ref<InstanceType<typeof JsEditor>>()
+const goTo = (line: number) => editor.value?.goTo(line)
+const lineAt = (position: number) => code.value.slice(0, position).split('\n').length
 </script>
 
 <template>
   <section aria-label="Код">
+    <JsSnippetBar
+      :snippets="library.snippets"
+      :active="active"
+      :removed="removed"
+      @select="select"
+      @add="add('Фрагмент', '')"
+      @sample="add('Приклад', SAMPLE_CODE)"
+      @rename="rename"
+      @remove="remove"
+      @restore="restore"
+    />
     <div class="code__bar">
       <VBtn size="small" color="primary" variant="flat" prepend-icon="mdi-play" @click="run">Запустити</VBtn>
       <VBtn size="small" variant="text" :disabled="!hasMocks" @click="clearMocks">Скинути тимчасові значення</VBtn>
-      <VBtn size="small" variant="text" @click="loadSample">Вставити приклад</VBtn>
       <span class="text-caption text-medium-emphasis">
         JavaScript і Vue; виконується під час набору. Ctrl + пробіл — підказки
       </span>
     </div>
 
+    <JsScenarios
+      :scenarios="active.scenarios"
+      :mocks="mocks"
+      :has-mocks="hasMocks"
+      @apply="setMocks"
+      @save="saveScenario($event, mocks)"
+      @remove="removeScenario"
+    />
+
     <div class="code">
-      <JsEditor v-model="code" :error-lines="errorLines" :type-problems="typeProblems" :types="types" @commit="run" />
+      <ol class="code__numbers" aria-hidden="true">
+        <li
+          v-for="(_, index) in notes"
+          :key="index"
+          class="code__number"
+          :class="{ 'code__row--active': index + 1 === activeLine }"
+          @click="goTo(index + 1)"
+        >
+          {{ index + 1 }}
+        </li>
+      </ol>
+      <JsEditor
+        :key="snippetId"
+        ref="editor"
+        v-model="code"
+        :errors="errors"
+        :type-problems="typeProblems"
+        :types="types"
+        :active-line="activeLine"
+        @line="activeLine = $event"
+        @commit="run"
+      />
       <ol class="code__notes" aria-label="Результати">
-        <li v-for="(note, index) in notes" :key="index" class="code__note" :title="note.text">
+        <li
+          v-for="(note, index) in notes"
+          :key="index"
+          class="code__note"
+          :class="{ 'code__row--active': index + 1 === activeLine }"
+          :title="note.text"
+          @click="goTo(index + 1)"
+        >
           <span :class="note.kind && `code__note--${note.kind}`">{{ note.text }}</span>
         </li>
       </ol>
@@ -97,7 +133,8 @@ const notes = computed<LineNote[]>(() => {
       @mock="(name, value) => (mocks[name] = value)"
       @unmock="name => delete mocks[name]"
     />
-    <JsWatchers :watchers="output.watchers" :code="code" />
+    <JsWatchers :watchers="output.watchers" :code="code" @line="goTo" />
+    <JsTimeline :steps="output.timeline" :code="code" @line="goTo" />
 
     <section v-if="logs.length" aria-label="Консоль">
       <h2 class="text-subtitle-2 mb-1">Консоль</h2>
@@ -121,12 +158,33 @@ const notes = computed<LineNote[]>(() => {
   --code-line: 20px;
   --code-padding: 8px;
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr);
   margin-bottom: 8px;
   border-radius: 6px;
   background: rgba(var(--v-theme-on-surface), 0.05);
   font-family: 'JetBrains Mono Variable', monospace;
   font-size: 13px;
+}
+.code__numbers {
+  padding: var(--code-padding) 0;
+  list-style: none;
+  text-align: right;
+  user-select: none;
+  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+.code__number {
+  min-width: 36px;
+  height: var(--code-line);
+  padding: 0 8px;
+  line-height: var(--code-line);
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  cursor: pointer;
+}
+.code__row--active {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+}
+.code__number.code__row--active {
+  color: rgb(var(--v-theme-on-surface));
 }
 .code__notes {
   min-width: 0;

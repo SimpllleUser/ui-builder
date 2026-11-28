@@ -22,6 +22,8 @@ export enum QueryKind {
   Describe = 'describe',
   /** Type errors of the whole code. */
   Check = 'check',
+  /** The type of what is at a position. */
+  Hover = 'hover',
 }
 
 export interface CompleteQuery {
@@ -42,7 +44,13 @@ export interface CheckQuery {
   code: string
 }
 
-export type TypeQuery = CompleteQuery | DescribeQuery | CheckQuery
+export interface HoverQuery {
+  kind: QueryKind.Hover
+  code: string
+  position: number
+}
+
+export type TypeQuery = CompleteQuery | DescribeQuery | CheckQuery | HoverQuery
 
 export interface TypeProblem {
   from: number

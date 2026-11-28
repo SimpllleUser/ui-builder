@@ -53,7 +53,7 @@ useHistoryShortcuts(flow, () => tab.value === PageTab.Board)
           <AssignLog />
         </div>
         <div v-if="hasOpenedCode" v-show="tab === PageTab.Code">
-          <JsView />
+          <JsView :is-active="tab === PageTab.Code" />
         </div>
         <TutorialView v-if="tab === PageTab.Tutorial" />
         <ExamplesView v-if="tab === PageTab.Examples" />

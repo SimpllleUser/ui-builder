@@ -2,6 +2,7 @@
 import { WatcherKind, type WatcherState } from '../js'
 
 const props = defineProps<{ watchers: WatcherState[]; code: string }>()
+defineEmits<{ line: [line: number] }>()
 
 /** The line the watcher was set up on, as written: it says what is watched better than any name. */
 const sourceOf = (line: number) => props.code.split('\n')[line - 1]?.trim() ?? ''
@@ -25,6 +26,15 @@ const firstShown = ({ count, calls }: WatcherState) => count - calls.length + 1
           </span>
           <span v-else>виконано</span>
           <span v-for="(log, line) in call.logs" :key="line" class="watcher__log">{{ log }}</span>
+          <span v-if="call.triggeredBy.length" class="watcher__meta">
+            запустив:
+            <template v-for="(trigger, order) in call.triggeredBy" :key="order">
+              {{ order ? ', ' : '' }}{{ trigger.path }}
+              <button type="button" class="watcher__line" @click="$emit('line', trigger.line)">
+                (рядок {{ trigger.line }})
+              </button>
+            </template>
+          </span>
         </li>
       </ol>
     </article>
@@ -63,6 +73,9 @@ const firstShown = ({ count, calls }: WatcherState) => count - calls.length + 1
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.watcher__line {
+  color: rgb(var(--v-theme-primary));
 }
 .watcher__log {
   color: rgb(var(--v-theme-primary));

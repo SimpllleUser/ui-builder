@@ -2,9 +2,16 @@
  * Runs code away from the page: a frame with an opaque origin (no access to the editor, its storage or cookies), a
  * policy that allows no network, and inside it a worker that can be stopped when the code never ends.
  */
-import vueSource from 'vue/dist/vue.runtime.global.prod.js?raw'
+// The development build: only it says what a computed read and what triggered a watcher.
+import vueSource from 'vue/dist/vue.runtime.global.js?raw'
 import { RunMessage, type RunOutput } from './protocol'
-import runnerSource from './runner.worker.js?raw'
+import formatSource from './runner/format.js?raw'
+import mainSource from './runner/main.js?raw'
+import stateSource from './runner/state.js?raw'
+import trackedVueSource from './runner/vue.js?raw'
+
+/** Vue's global build, then the runner in a scope of its own. */
+const RUNTIME = [vueSource, ';(() => {', formatSource, stateSource, trackedVueSource, mainSource, '})()'].join('\n')
 
 const TIME_LIMIT_MS = 2000
 
@@ -15,6 +22,7 @@ addEventListener('message', ({ data, source }) => {
   if (source !== parent) return
   worker?.terminate()
   clearTimeout(timer)
+  if (data.stop) return
   try {
     worker = new Worker(URL.createObjectURL(new Blob([data.runtime], { type: 'text/javascript' })))
   } catch (error) {
@@ -62,7 +70,7 @@ export function createSandbox({ onOutput, onProblem, onWaiting }: SandboxHandler
 
   const post = () => {
     if (!isReady || code === null) return
-    frame.contentWindow?.postMessage({ run, code, runtime: `${vueSource}\n${runnerSource}` }, '*')
+    frame.contentWindow?.postMessage({ run, code, runtime: RUNTIME }, '*')
   }
 
   const listen = ({ source, data }: MessageEvent) => {
@@ -89,6 +97,12 @@ export function createSandbox({ onOutput, onProblem, onWaiting }: SandboxHandler
       run++
       code = next
       post()
+    },
+    /** Ends the code, timers included; what it already reported stays. */
+    stop() {
+      run++
+      code = null
+      if (isReady) frame.contentWindow?.postMessage({ stop: true }, '*')
     },
     dispose() {
       window.removeEventListener('message', listen)

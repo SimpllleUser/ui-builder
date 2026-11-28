@@ -288,7 +288,8 @@ test('another tab sees what was deleted, and only the latest deletions are kept'
     await first.flushPrefabs()
     await new Promise(resolve => setTimeout(resolve, 2))
   }
-  await settle()
+  // The second tab takes changes in one after another; this waits for all of them, however long they take.
+  await second.flushPrefabs()
   assert.equal(second.deletedPrefabs.length, 10)
   assert.equal(second.deletedPrefabs[0].prefab.name, 'Card 11')
   assert.equal((await openTab()).deletedPrefabs.length, 10)

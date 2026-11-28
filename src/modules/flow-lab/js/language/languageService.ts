@@ -2,6 +2,14 @@
 import ts from 'typescript'
 import { VUE_API } from '../vueApi'
 import { environmentFiles, GLOBALS_FILE, LIB_FOLDER, MODULES } from './environment'
+import {
+  annotate,
+  inferredFixes,
+  isMemberAccess,
+  preferCalls,
+  withoutFunctionBodies,
+  withoutTypedMember,
+} from './inferParameters'
 import { CompletionKind, type CompletionItem, type Description, type TypeProblem } from './protocol'
 
 // JavaScript, so the code is typed by what it does, without asking for annotations.
@@ -83,9 +91,28 @@ export function createLanguageService() {
     version++
   }
 
+  /**
+   * Loads the code to answer about a position. For a member (`item.`) parameters get the types inferred for them,
+   * which moves the position by what was written in before it.
+   */
+  function loadFor(source: string, position: number): { position: number; shift: number } {
+    if (!isMemberAccess(source, position)) {
+      load(source)
+      return { position, shift: 0 }
+    }
+    const typed = withoutTypedMember(source, position)
+    load(typed)
+    const fromUse = inferredFixes(service, FILE)
+    load(withoutFunctionBodies(typed))
+    const fixes = preferCalls(inferredFixes(service, FILE), fromUse)
+    const annotated = annotate(source, fixes, position)
+    load(annotated.code)
+    return { position: annotated.position, shift: annotated.position - position }
+  }
+
   function complete(source: string, position: number): CompletionItem[] {
-    load(source)
-    const found = service.getCompletionsAtPosition(FILE, position, { includeCompletionsWithInsertText: true })
+    const at = loadFor(source, position)
+    const found = service.getCompletionsAtPosition(FILE, at.position, { includeCompletionsWithInsertText: true })
     if (!found) return []
     const prefix = PREFIX.exec(source.slice(0, position))?.[0] ?? ''
     const wanted = prefix.toLowerCase()
@@ -95,27 +122,29 @@ export function createLanguageService() {
         // `warning` entries are bare words seen in the file, not something known to exist here.
         .filter(entry => entry.kind !== ts.ScriptElementKind.warning && entry.name.toLowerCase().startsWith(wanted))
         .filter(entry => !isSymbolMember(entry))
+        // The inference records a bare `x.` as a property with no name.
+        .filter(entry => entry.name && entry.name !== '""')
         // A name already written in full is not offered again, so Enter starts a new line.
         .filter(entry => entry.name !== prefix)
         .sort((a, b) => rank(a).localeCompare(rank(b)) || a.name.localeCompare(b.name))
         .slice(0, MAX_ITEMS)
         .map(entry => {
           const span = entry.replacementSpan
-          const from = span ? span.start : position - prefix.length
+          const from = span ? span.start - at.shift : position - prefix.length
           return {
             kind: KINDS.get(entry.kind) ?? CompletionKind.Variable,
             label: entry.name,
             insert: entry.insertText ?? entry.name,
             from,
-            to: span ? span.start + span.length : position,
+            to: span ? span.start - at.shift + span.length : position,
           }
         })
     )
   }
 
   function describe(source: string, position: number, label: string): Description | null {
-    load(source)
-    const details = service.getCompletionEntryDetails(FILE, position, label, {}, undefined, {}, undefined)
+    const at = loadFor(source, position)
+    const details = service.getCompletionEntryDetails(FILE, at.position, label, {}, undefined, {}, undefined)
     if (!details) return null
     return {
       signature: ts.displayPartsToString(details.displayParts),
@@ -136,5 +165,16 @@ export function createLanguageService() {
       }))
   }
 
-  return { complete, describe, check }
+  function hover(source: string, position: number): Description | null {
+    load(source)
+    const info = service.getQuickInfoAtPosition(FILE, position)
+    if (!info) return null
+    return {
+      // JavaScript's `name.property = …` makes TypeScript also call the name a module, which only confuses here.
+      signature: ts.displayPartsToString(info.displayParts).replace(/^module [^\n]+\n(?=\S)/, ''),
+      documentation: ts.displayPartsToString(info.documentation),
+    }
+  }
+
+  return { complete, describe, check, hover }
 }

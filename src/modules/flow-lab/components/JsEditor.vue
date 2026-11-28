@@ -1,10 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { CompletionKind, highlightJs, markRanges, type CompletionItem, type TypeClient, type TypeProblem } from '../js'
+import {
+  CompletionKind,
+  deletePair,
+  highlightJs,
+  markRanges,
+  newLine,
+  shiftLines,
+  toggleComment,
+  typePair,
+  type CompletionItem,
+  type TextEdit,
+  type TypeClient,
+  type TypeProblem,
+} from '../js'
+import { useHover } from './useHover'
 import { useTypeCompletion } from './useTypeCompletion'
 
 const INDENT = '  '
-const OPENING = /[{[(]\s*$/
 const MOVING_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
 const ICONS: Record<CompletionKind, string> = {
   [CompletionKind.Method]: 'mdi-cube-outline',
@@ -15,8 +28,15 @@ const ICONS: Record<CompletionKind, string> = {
   [CompletionKind.Type]: 'mdi-shape-outline',
 }
 
-const props = defineProps<{ errorLines: ReadonlySet<number>; typeProblems: TypeProblem[]; types: TypeClient }>()
-const emit = defineEmits<{ commit: [] }>()
+const props = defineProps<{
+  /** Errors of the run, by one-based line. */
+  errors: ReadonlyMap<number, string>
+  typeProblems: TypeProblem[]
+  types: TypeClient
+  /** One-based, highlighted together with its result. */
+  activeLine: number
+}>()
+const emit = defineEmits<{ commit: []; line: [line: number] }>()
 const text = defineModel<string>({ required: true })
 
 const field = ref<HTMLTextAreaElement>()
@@ -32,6 +52,18 @@ const {
   close,
   move,
 } = useTypeCompletion(props.types, text, cursor)
+
+const {
+  hover,
+  move: onMouseMove,
+  hide: hideHover,
+} = useHover({
+  client: props.types,
+  field,
+  text,
+  typeProblems: () => props.typeProblems,
+  runErrors: () => props.errors,
+})
 
 const list = ref<HTMLElement>()
 const popup = ref<HTMLElement>()
@@ -50,6 +82,27 @@ const sync = () => {
   cursor.value = field.value?.selectionStart ?? 0
   scrollLeft.value = field.value?.scrollLeft ?? 0
 }
+const reportLine = () => emit('line', text.value.slice(0, cursor.value).split('\n').length)
+// Only after the cursor moves, so a line chosen from outside is not overridden by an old position.
+watch(cursor, reportLine)
+
+/** Puts the cursor on a line and brings it into view. */
+const goTo = (line: number) => {
+  const input = field.value
+  if (!input) return
+  const position = text.value
+    .split('\n')
+    .slice(0, line - 1)
+    .join('\n').length
+  input.focus({ preventScroll: true })
+  input.setSelectionRange(position + (line > 1 ? 1 : 0), position + (line > 1 ? 1 : 0))
+  close()
+  sync()
+  reportLine()
+  input.closest('.editor')?.querySelectorAll('.editor__line')[line - 1]?.scrollIntoView({ block: 'center' })
+}
+defineExpose({ goTo })
+
 /** Set while the editor itself writes, so that it does not open the completion for its own text. */
 let isReplacing = false
 const type = () => {
@@ -63,7 +116,7 @@ const replace = async (inserted: string, from?: number, to?: number) => {
   input.setSelectionRange(from ?? input.selectionStart, to ?? input.selectionEnd)
   isReplacing = true
   // Deprecated, but still the only way to change a field so that Ctrl/⌘+Z can take it back.
-  const isTyped = document.execCommand('insertText', false, inserted)
+  const isTyped = document.execCommand(inserted ? 'insertText' : 'delete', false, inserted)
   if (!isTyped) input.setRangeText(inserted, input.selectionStart, input.selectionEnd, 'end')
   isReplacing = false
   text.value = input.value
@@ -75,13 +128,29 @@ const insert = (item: CompletionItem) => {
   field.value?.focus()
   return replace(item.insert, item.from, item.to)
 }
-const newLine = () => {
-  const before = text.value.slice(0, field.value?.selectionStart ?? 0)
-  const line = before.slice(before.lastIndexOf('\n') + 1)
-  const indent = /^\s*/.exec(line)?.[0] ?? ''
-  close()
-  return replace(`\n${indent}${OPENING.test(line) ? INDENT : ''}`)
+/** Writes an edit worked out from the text, or only moves the cursor. */
+const apply = async ({ from, to, text: inserted, selectionStart, selectionEnd }: TextEdit) => {
+  if (inserted || from !== to) await replace(inserted, from, to)
+  field.value?.setSelectionRange(selectionStart, selectionEnd)
+  sync()
 }
+const editWith = (work: (code: string, start: number, end: number) => TextEdit | null): (() => void) | undefined => {
+  const input = field.value
+  if (!input) return undefined
+  const edit = work(text.value, input.selectionStart, input.selectionEnd)
+  if (!edit) return undefined
+  return () => {
+    close()
+    apply(edit)
+  }
+}
+/** Tab moves selected lines instead of replacing them; with nothing to move out, Shift+Tab leaves as usual. */
+const shift = (isOutdent: boolean) => {
+  const input = field.value
+  if (!isOutdent && input && input.selectionStart === input.selectionEnd) return () => replace(INDENT)
+  return editWith((code, start, end) => shiftLines(code, start, end, isOutdent))
+}
+
 const listKeys: Record<string, () => void> = {
   Enter: () => current.value && insert(current.value),
   Tab: () => current.value && insert(current.value),
@@ -98,14 +167,24 @@ const editorKey = (event: KeyboardEvent): (() => void) | undefined => {
       sync()
       open(true)
     }
-  if (isCommand || event.shiftKey || event.altKey) return undefined
+  if (isCommand && event.code === 'Slash') return editWith(toggleComment)
+  // Before the check below: on some layouts brackets are typed with Alt, which Windows reports with Ctrl.
+  if (!event.metaKey && (!event.ctrlKey || event.altKey) && !event.isComposing && event.key.length === 1) {
+    const paired = editWith((code, start, end) => typePair(code, start, end, event.key))
+    if (paired) return paired
+  }
+  if (isCommand || event.altKey) return undefined
+  if (event.key === 'Backspace') return editWith(deletePair)
+  if (event.key === 'Tab' && event.shiftKey) return shift(true)
+  if (event.shiftKey) return undefined
   if (current.value && listKeys[event.key]) return listKeys[event.key]
-  if (event.key === 'Enter') return newLine
-  if (event.key === 'Tab') return () => replace(INDENT)
+  if (event.key === 'Enter') return editWith(newLine)
+  if (event.key === 'Tab') return shift(false)
   return undefined
 }
 
 const onKeydown = (event: KeyboardEvent) => {
+  hideHover()
   const handle = editorKey(event)
   if (!handle) return
   event.preventDefault()
@@ -125,8 +204,13 @@ const onClick = () => {
   <div class="editor">
     <div class="editor__mirror" aria-hidden="true">
       <div :style="{ transform: `translateX(-${scrollLeft}px)` }">
-        <div v-for="(parts, row) in lines" :key="row" class="editor__line">
-          <span :class="{ 'editor__line--error': errorLines.has(row + 1) }">
+        <div
+          v-for="(parts, row) in lines"
+          :key="row"
+          class="editor__line"
+          :class="{ 'editor__line--active': row + 1 === activeLine }"
+        >
+          <span :class="{ 'editor__line--error': errors.has(row + 1) }">
             <span
               v-for="(part, index) in parts"
               :key="index"
@@ -151,9 +235,25 @@ const onClick = () => {
       @keydown="onKeydown"
       @keyup="onKeyup"
       @click="onClick"
-      @scroll="sync"
+      @scroll="(sync(), hideHover())"
       @blur="close"
+      @mousemove="onMouseMove"
+      @mouseleave="hideHover"
     />
+    <div
+      v-if="hover && !suggestions.length"
+      class="editor__hover"
+      role="tooltip"
+      :style="{
+        top: `calc(var(--code-padding) + ${hover.row + 1} * var(--code-line))`,
+        left: `max(0px, min(calc(12px + ${hover.column}ch - ${scrollLeft}px), 100% - 420px))`,
+      }"
+    >
+      <div v-if="hover.runError" class="text-error">{{ hover.runError }}</div>
+      <div v-for="message in hover.typeErrors" :key="message" class="text-warning">{{ message }}</div>
+      <div v-if="hover.type">{{ hover.type }}</div>
+      <div v-if="hover.documentation" class="editor__hover-docs">{{ hover.documentation }}</div>
+    </div>
     <div
       v-if="suggestions.length"
       ref="popup"
@@ -214,6 +314,11 @@ const onClick = () => {
 .editor__line {
   height: var(--code-line);
 }
+.editor__line--active {
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: rgba(var(--v-theme-on-surface), 0.09);
+}
 .editor__line--error {
   text-decoration: underline wavy rgb(var(--v-theme-error));
   text-underline-offset: 3px;
@@ -248,6 +353,27 @@ const onClick = () => {
 }
 .editor__input:focus-visible {
   outline: none;
+}
+/* Only to be read: the mouse goes through it to the code. */
+.editor__hover {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: min(420px, 100%);
+  max-height: 200px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.25);
+  border-radius: 6px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.editor__hover-docs {
+  opacity: 0.7;
 }
 .editor__popup {
   --popup-width: 380px;

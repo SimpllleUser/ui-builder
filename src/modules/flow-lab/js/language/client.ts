@@ -39,6 +39,10 @@ export function createTypeClient() {
       const result = await ask({ kind: QueryKind.Describe, code, position, label })
       return Array.isArray(result) ? null : result
     },
+    async hover(code: string, position: number): Promise<Description | null> {
+      const result = await ask({ kind: QueryKind.Hover, code, position })
+      return Array.isArray(result) ? null : result
+    },
     dispose: () => worker.terminate(),
   }
 }

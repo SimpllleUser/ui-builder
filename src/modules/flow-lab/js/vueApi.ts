@@ -1,4 +1,4 @@
-/** The Vue functions the code can use without importing them. `runner.worker.js` lists the same names. */
+/** The Vue functions the code can use without importing them. `runner/main.js` lists the same names. */
 export const VUE_API = [
   'ref',
   'reactive',

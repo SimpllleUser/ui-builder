@@ -117,6 +117,19 @@ const isPlainPath = (node: SyntaxNode): boolean =>
     isPlainPath(node.object) &&
     (!node.computed || node.property.type === 'Literal' || node.property.type === 'Identifier'))
 
+const isCall = (node: SyntaxNode) =>
+  node.type === 'CallExpression' || (node.type === 'AwaitExpression' && node.argument?.type === 'CallExpression')
+
+/** Statements whose body may be written without braces, by the field it is in. */
+const BODY_FIELDS: Record<string, string[]> = {
+  IfStatement: ['consequent', 'alternate'],
+  ForStatement: ['body'],
+  ForInStatement: ['body'],
+  ForOfStatement: ['body'],
+  WhileStatement: ['body'],
+  DoWhileStatement: ['body'],
+}
+
 /** Calls with nothing worth showing: console reports itself, and a watcher only returns its stop function. */
 const isSilentCall = (node: SyntaxNode) =>
   node.type === 'CallExpression' &&
@@ -145,8 +158,8 @@ class Rewriter {
     return this.source.slice(node.start, node.end)
   }
 
-  private wrap(node: SyntaxNode, line: number) {
-    this.insert(node.start, `__v(${line},(`)
+  private wrap(node: SyntaxNode, line: number, report = '__v') {
+    this.insert(node.start, `${report}(${line},(`)
     this.insert(node.end, '))')
   }
 
@@ -233,7 +246,7 @@ class Rewriter {
     if (target && isPlainPath(target)) {
       this.insert(node.start, `__v(${line},((`)
       this.insert(node.end, `),${this.slice(target)}))`)
-    } else this.wrap(node, line)
+    } else this.wrap(node, line, isCall(node) ? '__c' : '__v')
   }
 
   statements(list: SyntaxNode[], isTopLevel: boolean) {
@@ -258,6 +271,8 @@ class Rewriter {
         return this.statements(node.body, false)
       case 'VariableDeclaration':
         return this.declaration(node, isTopLevel)
+      case 'ReturnStatement':
+        return this.returned(node, node.loc!.start.line)
       case 'ExpressionStatement':
         if (node.directive) return
         this.expression(node.expression, node.loc!.start.line)
@@ -267,16 +282,38 @@ class Rewriter {
     }
   }
 
-  /** Looks for statement lists and returns inside functions, blocks and the like. */
+  private returned(node: SyntaxNode, line: number) {
+    if (!node.argument) return
+    // The space keeps `return!x` from turning into one word.
+    this.insert(node.argument.start, ' ')
+    this.wrap(node.argument, line)
+    this.nested(node.argument)
+  }
+
+  /** A body without braces gets them, so that it reports its values like any other statement. */
+  private braced(node: SyntaxNode) {
+    this.insert(node.start, '{')
+    this.statements([node], false)
+    // After the statement's own edits, so it closes outside of them.
+    this.insert(node.end, '}')
+  }
+
+  /** Looks for statement lists inside functions, blocks and the like. */
   private nested(node: SyntaxNode) {
-    for (const value of Object.values(node)) {
+    const bodies = BODY_FIELDS[node.type] ?? []
+    for (const [field, value] of Object.entries(node)) {
+      if (node.type === 'SwitchCase' && field === 'consequent') {
+        this.statements(value as SyntaxNode[], false)
+        continue
+      }
       for (const child of Array.isArray(value) ? value : [value]) {
         if (!child || typeof child.type !== 'string') continue
+        // `else if` is part of the chain, not a body of its own.
+        const isChain = field === 'alternate' && child.type === 'IfStatement'
         if (child.type === 'BlockStatement') this.statements(child.body, false)
-        else {
-          if (child.type === 'ReturnStatement' && child.argument) this.wrap(child.argument, child.loc.start.line)
-          this.nested(child)
-        }
+        else if (bodies.includes(field) && !isChain) this.braced(child)
+        else if (child.type === 'ReturnStatement') this.returned(child, child.loc.start.line)
+        else this.nested(child)
       }
     }
   }

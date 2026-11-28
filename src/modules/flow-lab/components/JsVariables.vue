@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { inputValue } from '../../../shared/lib/dom'
 import { VariableKind, type VariableState } from '../js'
+import JsValueTree from './JsValueTree.vue'
 
 const props = defineProps<{
   variables: VariableState[]
@@ -71,8 +72,11 @@ const leave = (name: string) => {
           <th scope="row">{{ variable.name }}</th>
           <td class="variables__kind">{{ variable.kind === VariableKind.Plain ? 'значення' : variable.kind }}</td>
           <td class="variables__value">
-            <div>{{ variable.text }}</div>
+            <JsValueTree :text="variable.text" :nodes="variable.children" />
             <div v-if="variable.initial !== variable.text" class="variables__initial">було: {{ variable.initial }}</div>
+            <div v-if="variable.dependsOn.length" class="variables__initial">
+              залежить від: {{ variable.dependsOn.join(', ') }}
+            </div>
           </td>
           <td class="variables__mock">
             <template v-if="hasField(variable.name)">

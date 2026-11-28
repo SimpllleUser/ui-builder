@@ -11,6 +11,8 @@ function answer(query: TypeQuery): TypeResponse['result'] {
       return service.describe(query.code, query.position, query.label)
     case QueryKind.Check:
       return service.check(query.code)
+    case QueryKind.Hover:
+      return service.hover(query.code, query.position)
   }
 }
 
