@@ -1,0 +1,20 @@
+/* One look for every hand-made field: a quiet filled box with a line below that shows focus and errors. */
+.flow-field {
+  border-radius: 6px 6px 0 0;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  box-shadow: inset 0 -1px 0 rgba(var(--v-theme-on-surface), 0.28);
+  color: inherit;
+}
+.flow-field:focus,
+.flow-field:focus-within {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+  box-shadow: inset 0 -2px 0 rgb(var(--v-theme-primary));
+}
+.flow-field.flow-field--invalid,
+.flow-field[aria-invalid='true'] {
+  box-shadow: inset 0 -2px 0 rgb(var(--v-theme-error));
+}
+/* The line below is the focus mark, so the editor-wide ring would only draw a second frame. */
+input.flow-field:focus-visible {
+  outline: none;
+}
