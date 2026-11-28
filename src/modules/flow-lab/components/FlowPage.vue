@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide, ref } from 'vue'
+import { provide, ref, watch } from 'vue'
 import { FLOW_KEY } from '../model/flowContext'
 import { loadSchema, saveSchema } from '../model/schemaStorage'
 import { useFlow } from '../model/useFlow'
@@ -7,6 +7,7 @@ import AssignLog from './AssignLog.vue'
 import ExamplesView from './ExamplesView.vue'
 import FlowBoard from './FlowBoard.vue'
 import HistoryButtons from './HistoryButtons.vue'
+import JsView from './JsView.vue'
 import { PageTab } from './pageTab'
 import SchemaDialog from './SchemaDialog.vue'
 import TutorialView from './TutorialView.vue'
@@ -17,6 +18,8 @@ const flow = useFlow(loadSchema(), { onSave: saveSchema })
 provide(FLOW_KEY, flow)
 const isSchemaOpen = ref(false)
 const tab = ref(PageTab.Board)
+const hasOpenedCode = ref(false)
+watch(tab, next => (hasOpenedCode.value ||= next === PageTab.Code))
 useHistoryShortcuts(flow, () => tab.value === PageTab.Board)
 </script>
 
@@ -40,6 +43,7 @@ useHistoryShortcuts(flow, () => tab.value === PageTab.Board)
         </header>
         <VTabs v-model="tab" density="compact" class="mb-3">
           <VTab :value="PageTab.Board">Дошка</VTab>
+          <VTab :value="PageTab.Code">Код</VTab>
           <VTab :value="PageTab.Tutorial">Tutorial</VTab>
           <VTab :value="PageTab.Examples">Examples</VTab>
         </VTabs>
@@ -47,6 +51,9 @@ useHistoryShortcuts(flow, () => tab.value === PageTab.Board)
         <div v-show="tab === PageTab.Board">
           <FlowBoard />
           <AssignLog />
+        </div>
+        <div v-if="hasOpenedCode" v-show="tab === PageTab.Code">
+          <JsView />
         </div>
         <TutorialView v-if="tab === PageTab.Tutorial" />
         <ExamplesView v-if="tab === PageTab.Examples" />

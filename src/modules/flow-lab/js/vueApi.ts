@@ -1,0 +1,20 @@
+/** The Vue functions the code can use without importing them. `runner.worker.js` lists the same names. */
+export const VUE_API = [
+  'ref',
+  'reactive',
+  'computed',
+  'watch',
+  'watchEffect',
+  'readonly',
+  'shallowRef',
+  'shallowReactive',
+  'toRef',
+  'toRefs',
+  'toRaw',
+  'unref',
+  'isRef',
+  'isReactive',
+  'nextTick',
+  'triggerRef',
+  'effectScope',
+]
