@@ -44,6 +44,7 @@ export interface ActionInput {
   key?: unknown
   value?: unknown
   message?: unknown
+  code?: unknown
 }
 
 /** Starting values offered when a person picks a kind of action. */
@@ -75,6 +76,7 @@ interface ActionHandler<A extends UiAction, B extends BoundAction> {
   toCode(action: A, context: CodeContext): string
 }
 
+const MAX_HANDLER_LENGTH = 2_000
 const SINGLE_BINDING = /^\s*\{\{[^{}]+\}\}\s*$/
 
 const missingVariable = (key: string, event: EventName) =>
@@ -261,6 +263,24 @@ const ACTION_HANDLERS: { [K in ActionType]: ActionHandler<ActionOf<K>, BoundActi
     bind: action => action,
     run: (_, host) => host.resetForm(),
     toCode: (_, context) => context.resetFormCall ?? '',
+  },
+  [ActionType.Run]: {
+    label: 'Run code',
+    example: '{ type: "run", code }',
+    create: () => ({ type: ActionType.Run, code: '' }),
+    newVariableValue: '',
+    isValid: ({ code }) => typeof code === 'string' && code.length <= MAX_HANDLER_LENGTH,
+    fromInput: ({ code }) => (typeof code === 'string' ? { type: ActionType.Run, code } : null),
+    references: () => ({}),
+    problem: ({ code }, _, event) =>
+      code.trim()
+        ? null
+        : { kind: IssueKind.InvalidScript, predicate: `has a ${event} action with no code, so it does nothing.` },
+    describe: ({ code }) => `run ${code || 'code'}`,
+    bind: action => action,
+    // Code runs only where it can be kept away from the editor; this list of actions cannot do that.
+    run: () => {},
+    toCode: ({ code }) => code.trim(),
   },
 }
 

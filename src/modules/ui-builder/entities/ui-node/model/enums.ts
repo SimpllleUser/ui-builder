@@ -7,6 +7,8 @@ export enum ActionType {
   Remove = 'remove',
   Notify = 'notify',
   ResetForm = 'resetForm',
+  /** Statements of JavaScript, in projects whose logic is code. */
+  Run = 'run',
 }
 
 /** When an element's actions run. The values are saved in project files. */
@@ -143,6 +145,8 @@ export enum IssueKind {
   InvalidRule = 'invalid-rule',
   InvalidFormula = 'invalid-formula',
   InvalidParameter = 'invalid-parameter',
+  InvalidScript = 'invalid-script',
+  InvalidBranch = 'invalid-branch',
 }
 
 /** How serious a problem is: an error breaks what the person built, a warning probably does, info is advice. */
@@ -160,4 +164,18 @@ export enum PrefabPropType {
   Choice = 'choice',
   Color = 'color',
   Link = 'link',
+}
+
+/** How a project's data and behaviour are written. */
+export enum LogicMode {
+  /** Variables, formulas and lists of actions. */
+  Legacy = 'legacy',
+  /** Scripts of JavaScript with Vue: one for the project, one per page, one per element that wants it. */
+  Script = 'script',
+}
+
+/** What ties an element to the “show only when” of the element before it. */
+export enum BranchKind {
+  ElseIf = 'else-if',
+  Else = 'else',
 }

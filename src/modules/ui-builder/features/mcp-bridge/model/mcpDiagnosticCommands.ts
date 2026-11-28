@@ -1,4 +1,4 @@
-import { IssueSeverity, auditProject } from '../../../entities/ui-node'
+import { IssueSeverity, auditProject, isScriptProject } from '../../../entities/ui-node'
 import type { McpCommand } from './mcpCommandUtils'
 
 export const MCP_DIAGNOSTIC_COMMANDS: Record<string, McpCommand> = {
@@ -17,6 +17,7 @@ export const MCP_DIAGNOSTIC_COMMANDS: Record<string, McpCommand> = {
 
   // ─── Trying the page in Preview ────────────────────────────────────────────
   preview_start: store => {
+    if (isScriptProject(store.project)) throw new Error('Preview cannot run the code of this project yet.')
     store.startPreview()
     return store.describePreview()
   },

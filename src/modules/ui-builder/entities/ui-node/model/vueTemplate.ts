@@ -2,7 +2,8 @@ import { behaviorOf, clickEventOf, componentProps } from './componentBehaviors'
 import { CELL_SLOT_PREFIX, cellSlotName } from './componentDefinitions'
 import { OUTLET_NODE_TYPE, TEXT_NODE_TYPE } from './constants'
 import { actionToCode, lacksVariable, type CodeContext } from './actions'
-import { ActionType, ClickEvent, EventName } from './enums'
+import { ActionType, BranchKind, ClickEvent, EventName } from './enums'
+import { loopNames } from './scriptScope'
 import { actionsOf, eventEntries } from './events'
 import { formVariables, isForm } from './forms'
 import { walkNodes } from './treeUtils'
@@ -25,7 +26,19 @@ export interface TemplateContext extends CodeContext {
   styles: Set<string>
   /** The forms whose reset needs a function in the script. */
   forms: ExportedForm[]
+  /** Set for a project with code: expressions are written as they are. */
+  script?: ScriptTemplate
 }
+
+export interface ScriptTemplate {
+  /** The element the file being written is made of: its directives are on its tag in the file that uses it. */
+  root: UiNode | null
+  /** Moves an element with code of its own to a file, and gives the tag that stands for it. */
+  extract(node: UiNode): { tag: string; attributes: string[] }
+}
+
+/** The inside of `{{ }}`: a path in a project of lists and formulas, any expression in one with code. */
+const bindingCode = (context: TemplateContext) => (context.script ? (inside: string) => inside.trim() : pathToJs)
 
 export interface ExportedForm {
   /** Name of the template ref on the form. */
@@ -36,10 +49,10 @@ export interface ExportedForm {
 
 const jsLiteralInline = (texts: string[]) => `[${texts.map(jsString).join(', ')}]`
 
-function propToAttribute(key: string, value: unknown): string {
+function propToAttribute(key: string, value: unknown, toCode = pathToJs): string {
   if (typeof value === 'string') {
-    const bound = bindText(value)
-    return bound.dynamic ? `:${key}="${bound.code}"` : `${key}="${escapeAttribute(value)}"`
+    const bound = bindText(value, toCode)
+    return bound.dynamic ? `:${key}="${escapeAttribute(bound.code)}"` : `${key}="${escapeAttribute(value)}"`
   }
   if (value === true) return key
   return `:${key}="${jsLiteral(value)}"`
@@ -49,7 +62,7 @@ function propsToAttributes(node: UiNode, context: TemplateContext): string[] {
   const responsive = responsiveRules(node)
   if (responsive) context.styles.add(responsive.css)
   const attributes = Object.entries(componentProps(node.type, node.props)).map(([key, value]) =>
-    propToAttribute(key, value),
+    propToAttribute(key, value, bindingCode(context)),
   )
   const classes = [
     ...(typeof node.props.class === 'string' ? [node.props.class] : []),
@@ -138,11 +151,29 @@ function rulesAttributes(node: UiNode, context: TemplateContext): string[] {
 }
 
 function conditionAttributes(node: UiNode, context: TemplateContext): string[] {
-  return node.vIf?.trim() ? [`v-if="${expressionToJs(node.vIf, context.known, context.helpers)}"`] : []
+  const condition = node.vIf?.trim()
+  if (!context.script) {
+    return condition ? [`v-if="${expressionToJs(condition, context.known, context.helpers)}"`] : []
+  }
+  if (context.script.root === node) return []
+  return [...branchAttributes(node), ...(node.vShow?.trim() ? [attribute('v-show', node.vShow.trim())] : [])]
 }
 
-const repeatAttributes = (node: UiNode): string[] =>
-  node.vFor?.trim() ? [`v-for="(item, index) in ${pathToJs(node.vFor.trim())}"`, ':key="index"'] : []
+/** `v-if`, `v-else-if` or `v-else` of an element in a project with code. */
+function branchAttributes(node: UiNode): string[] {
+  const condition = node.vIf?.trim()
+  if (node.branch === BranchKind.Else) return ['v-else']
+  if (!condition) return []
+  return [attribute(node.branch === BranchKind.ElseIf ? 'v-else-if' : 'v-if', condition)]
+}
+
+function repeatAttributes(node: UiNode, context: TemplateContext): string[] {
+  const source = node.vFor?.trim()
+  if (!source || context.script?.root === node) return []
+  if (!context.script) return [`v-for="(item, index) in ${pathToJs(source)}"`, ':key="index"']
+  const { item, index } = loopNames(node)
+  return [attribute('v-for', `(${item}, ${index}) in ${source}`), attribute(':key', node.loop?.key?.trim() || index)]
+}
 
 function openTag(pad: string, tag: string, attributes: string[], selfClosing: boolean): string[] {
   const single = `${pad}<${tag}${attributes.map(attribute => ` ${attribute}`).join('')}${selfClosing ? ' /' : ''}>`
@@ -231,8 +262,8 @@ function renderChildren(node: UiNode, context: TemplateContext, depth: number): 
 
 function renderText(node: UiNode, context: TemplateContext, depth: number): string[] {
   const pad = INDENT.repeat(depth)
-  const text = bindTextForTemplate(node.name)
-  const directives = [...repeatAttributes(node), ...conditionAttributes(node, context)]
+  const text = bindTextForTemplate(node.name, bindingCode(context))
+  const directives = [...repeatAttributes(node, context), ...conditionAttributes(node, context)]
   if (!directives.length) return [`${pad}${text}`]
   return [`${pad}<span ${directives.join(' ')}>${text}</span>`]
 }
@@ -265,7 +296,7 @@ function renderTag(
   const pad = INDENT.repeat(depth)
   const attributes = [
     ...extra,
-    ...(withRepeat ? repeatAttributes(node) : []),
+    ...(withRepeat ? repeatAttributes(node, context) : []),
     ...conditionAttributes(node, context),
     ...modelAttributes(node, context),
     ...rulesAttributes(node, context),
@@ -284,18 +315,38 @@ function renderTag(
   return [...open, ...children, `${pad}</${node.type}>`]
 }
 
+/**
+ * In a template `v-if` is checked before `v-for`. A condition that sees each copy therefore goes inside the repeat,
+ * and a branch of a chain, which is chosen before anything is repeated, goes around it.
+ */
+function repeatWrapper(node: UiNode, context: TemplateContext): { outer: string[]; inner: UiNode } | null {
+  if (!node.vFor?.trim() || context.script?.root === node) return null
+  // A text writes both on its own `span`, as it always has in projects without code.
+  if (!context.script && node.type === TEXT_NODE_TYPE) return null
+  if (node.branch) return { outer: branchAttributes(node), inner: { ...node, branch: undefined, vIf: undefined } }
+  return node.vIf?.trim() ? { outer: repeatAttributes(node, context), inner: { ...node, vFor: undefined } } : null
+}
+
+/** The tag that stands for an element whose code has a file of its own. */
+function componentTag(node: UiNode, context: TemplateContext, depth: number): string[] {
+  const { tag, attributes } = context.script!.extract(node)
+  const directives = [...repeatAttributes(node, context), ...conditionAttributes(node, context)]
+  return openTag(INDENT.repeat(depth), tag, [...directives, ...attributes], true)
+}
+
 function renderNode(node: UiNode, context: TemplateContext, depth: number): string[] {
   const pad = INDENT.repeat(depth)
   if (node.type === OUTLET_NODE_TYPE) return [`${pad}<RouterView />`]
-  if (node.type === TEXT_NODE_TYPE) return renderText(node, context, depth)
-  // In a template `v-if` is checked before `v-for`, but here a copy's own `item` decides, so the repeat wraps the element.
-  if (node.vFor?.trim() && node.vIf?.trim()) {
+  const wrapper = repeatWrapper(node, context)
+  if (wrapper) {
     return [
-      `${pad}<template ${repeatAttributes(node).join(' ')}>`,
-      ...renderElement(node, context, depth + 1, false),
+      `${pad}<template ${wrapper.outer.join(' ')}>`,
+      ...renderNode(wrapper.inner, context, depth + 1),
       `${pad}</template>`,
     ]
   }
+  if (context.script && node.script?.trim() && context.script.root !== node) return componentTag(node, context, depth)
+  if (node.type === TEXT_NODE_TYPE) return renderText(node, context, depth)
   return renderElement(node, context, depth, true)
 }
 

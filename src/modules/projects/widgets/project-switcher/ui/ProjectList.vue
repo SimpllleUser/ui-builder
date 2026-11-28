@@ -6,6 +6,7 @@ const emit = defineEmits<{
   open: [project: ProjectDetails]
   rename: [project: ProjectDetails]
   duplicate: [project: ProjectDetails]
+  duplicateWithCode: [project: ProjectDetails]
   export: [project: ProjectDetails]
   delete: [project: ProjectDetails]
 }>()
@@ -46,6 +47,15 @@ const describe = ({ pageCount, updatedAt }: ProjectDetails) => {
           :aria-label="`Duplicate ${project.name}`"
           title="Duplicate"
           @click.stop="emit('duplicate', project)"
+        />
+        <VBtn
+          icon="mdi-code-braces"
+          variant="text"
+          size="small"
+          :disabled="project.pageCount === null"
+          :aria-label="`Copy ${project.name} with code`"
+          title="Copy with code"
+          @click.stop="emit('duplicateWithCode', project)"
         />
         <VBtn
           icon="mdi-export"

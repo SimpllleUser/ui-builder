@@ -1,6 +1,6 @@
 import { isValidAction } from './actions'
 import { isDataSource } from './dataSources'
-import { EventName } from './enums'
+import { BranchKind, EventName, LogicMode } from './enums'
 import { MAX_ACTIONS_PER_EVENT } from './events'
 import { isRuleType } from './validationRules'
 import { behaviorOf } from './componentBehaviors'
@@ -10,6 +10,11 @@ import { OVERRIDE_BREAKPOINTS } from './breakpoints'
 import { isCssDeclaration } from './responsiveStyle'
 import { isStyleClassName } from './styleClasses'
 import type { DataSource, Page, Project, StyleClasses, UiNode } from './types'
+
+/** Longest script one level may hold. */
+export const MAX_SCRIPT_LENGTH = 20_000
+/** Longest condition, binding or handler. */
+const MAX_LOGIC_LENGTH = 2_000
 
 export function validateProject(value: unknown): Project {
   if (!isRecord(value)) throw new Error('Unsupported document version.')
@@ -41,13 +46,26 @@ export function validateProject(value: unknown): Project {
     pageIds.add(page.id)
     paths.add(page.path)
     // A page's root is shown under the page's own name.
-    return { id: page.id, name: page.name, path: page.path, root: { ...validateTree(page.root), name: page.name } }
+    const script = validateScript(page.script)
+    return {
+      id: page.id,
+      name: page.name,
+      path: page.path,
+      root: { ...validateTree(page.root), name: page.name },
+      ...(script ? { script } : {}),
+    }
   })
   if (state !== undefined && !isRecord(state)) throw new Error('Invalid state in document.')
   const computed = validateRecord(value.computed, (item): item is string => typeof item === 'string', 'computed')
   const sources = validateRecord(value.sources, isDataSource, 'data source')
   const styleClasses = validateStyleClasses(value.styleClasses)
+  const { logic } = value
+  if (logic !== undefined && !Object.values<unknown>(LogicMode).includes(logic))
+    throw new Error('Invalid logic mode in document.')
+  const script = validateScript(value.script)
   return {
+    ...(logic ? { logic: logic as LogicMode } : {}),
+    ...(script ? { script } : {}),
     pages: validPages,
     layout: layout === null || layout === undefined ? null : validateTree(layout),
     state: (state as Record<string, unknown>) ?? {},
@@ -62,6 +80,12 @@ export function validateElements(values: unknown[]): UiNode[] {
   const ids = new Set<string>()
   let nodeCount = 0
   return values.map(value => validateNode(value, ids, () => ++nodeCount, 0))
+}
+
+function validateScript(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value.length > MAX_SCRIPT_LENGTH) throw new Error('Invalid script in document.')
+  return value
 }
 
 /** An optional table of project settings by variable name. */
@@ -157,10 +181,15 @@ function validateResponsive(responsive: unknown) {
   if (!valid) throw new Error('Invalid responsive style in document.')
 }
 
-function validateLogic({ model, vIf, vFor, events }: Record<string, unknown>) {
-  const optionalString = (item: unknown) => item === undefined || (typeof item === 'string' && item.length <= 200)
-  if (!optionalString(model) || !optionalString(vIf) || !optionalString(vFor))
-    throw new Error('Invalid binding in document.')
+function validateLogic({ model, vIf, vFor, vShow, branch, loop, script, events }: Record<string, unknown>) {
+  const optionalString = (item: unknown) =>
+    item === undefined || (typeof item === 'string' && item.length <= MAX_LOGIC_LENGTH)
+  if (![model, vIf, vFor, vShow].every(optionalString)) throw new Error('Invalid binding in document.')
+  if (branch !== undefined && !Object.values<unknown>(BranchKind).includes(branch))
+    throw new Error('Invalid condition branch in document.')
+  const isLoop = loop === undefined || (isRecord(loop) && [loop.item, loop.index, loop.key].every(optionalString))
+  if (!isLoop) throw new Error('Invalid repeat in document.')
+  validateScript(script)
   if (events !== undefined && !isValidEvents(events)) throw new Error('Invalid event in document.')
 }
 

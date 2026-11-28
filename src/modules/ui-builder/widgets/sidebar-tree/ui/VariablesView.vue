@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import EmptyState from '../../../../../shared/ui/EmptyState.vue'
 import ComputedVariables from './ComputedVariables.vue'
+import { ScriptButton, ScriptLevel } from '../../../features/edit-script'
 import DataSourceFields from './DataSourceFields.vue'
 import { computed, ref } from 'vue'
 import {
   findVariableUsages,
   isComputed,
+  isScriptProject,
+  variableNames,
   parseLiteral,
   useUiTreeStore,
   variableNameError,
@@ -23,6 +26,8 @@ import {
 
 /** Every variable of the project: what it holds at the start, what kind of value it is, and what uses it. */
 const store = useUiTreeStore()
+const isScript = computed(() => isScriptProject(store.project))
+const globalNames = computed(() => variableNames(store.project))
 
 const rows = computed(() => buildVariableRows(store.project.state, findVariableUsages(store.project)))
 const expanded = ref<string | null>(null)
@@ -62,135 +67,143 @@ const remove = (row: VariableRow) => store.removeStateVariable(row.name)
 </script>
 
 <template>
-  <div class="sidebar-view__scroll variables-view">
-    <p class="variables-view__help text-caption text-medium-emphasis">
-      Values the page remembers while you preview it, such as whether a menu is open or what was typed in a box. Use one
-      in an element's Behavior or show it in text with double curly braces.
-    </p>
+  <div v-if="isScript" class="pa-3 d-flex flex-column ga-2">
+    <p class="text-body-2">This project keeps its data and behaviour in code.</p>
+    <ScriptButton :level="ScriptLevel.Global" />
+    <ScriptButton :level="ScriptLevel.Page" />
+    <p v-if="globalNames.length" class="text-caption">Shared by every page: {{ globalNames.join(', ') }}</p>
+  </div>
+  <template v-else>
+    <div class="sidebar-view__scroll variables-view">
+      <p class="variables-view__help text-caption text-medium-emphasis">
+        Values the page remembers while you preview it, such as whether a menu is open or what was typed in a box. Use
+        one in an element's Behavior or show it in text with double curly braces.
+      </p>
 
-    <form class="variables-view__add" @submit.prevent="addVariable">
-      <VTextField
-        v-model="newName"
-        :error-messages="newNameError ?? []"
-        label="New variable"
-        placeholder="isOpen"
-        variant="outlined"
-        density="compact"
-        hide-details="auto"
-        spellcheck="false"
-      />
-      <VTextField
-        v-model="newValue"
-        label="Starting value"
-        placeholder="false"
-        variant="outlined"
-        density="compact"
-        hide-details
-        spellcheck="false"
-      />
-      <VBtn type="submit" color="primary" variant="tonal" size="small" prepend-icon="mdi-plus">Add variable</VBtn>
-    </form>
-
-    <EmptyState
-      v-if="!rows.length"
-      icon="mdi-variable"
-      title="No variables yet"
-      description="Add one above, or type a new name in an element's Behavior and it is created for you."
-    />
-
-    <ul v-else class="variables-view__list">
-      <li v-for="row in rows" :key="row.name" class="variable">
-        <div class="variable__head">
-          <VIcon
-            :icon="VARIABLE_TYPE_VIEW[row.type].icon"
-            size="16"
-            :title="VARIABLE_TYPE_VIEW[row.type].label"
-            aria-hidden="true"
-          />
-          <code class="variable__name">{{ row.name }}</code>
-          <span class="sr-only">{{ VARIABLE_TYPE_VIEW[row.type].label }}</span>
-          <VSpacer />
-          <VMenu v-if="row.elementCount" location="bottom end" :close-on-content-click="false">
-            <template #activator="{ props: menu }">
-              <VBtn v-bind="menu" size="x-small" variant="text" append-icon="mdi-menu-down">
-                {{ countLabel(row.elementCount) }}
-              </VBtn>
-            </template>
-            <VCard min-width="260" max-width="340">
-              <VCardText class="text-body-2">
-                Deleting <code>{{ row.name }}</code> would leave {{ countLabel(row.elementCount).toLowerCase() }}
-                reading nothing. Press Undo if you change your mind.
-              </VCardText>
-              <VCardActions>
-                <VSpacer />
-                <VBtn color="error" size="small" variant="tonal" @click="remove(row)">Delete anyway</VBtn>
-              </VCardActions>
-            </VCard>
-          </VMenu>
-          <VChip v-else size="x-small" label color="info" variant="tonal">Not used</VChip>
-          <VBtn
-            v-if="!row.elementCount"
-            icon="mdi-delete-outline"
-            size="x-small"
-            variant="text"
-            color="error"
-            :aria-label="`Delete ${row.name}`"
-            @click="remove(row)"
-          />
-        </div>
-
+      <form class="variables-view__add" @submit.prevent="addVariable">
         <VTextField
-          :model-value="values.shown(row.name, formatVariableValue(row.value))"
-          :label="`Starting value of ${row.name}`"
+          v-model="newName"
+          :error-messages="newNameError ?? []"
+          label="New variable"
+          placeholder="isOpen"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+          spellcheck="false"
+        />
+        <VTextField
+          v-model="newValue"
+          label="Starting value"
+          placeholder="false"
           variant="outlined"
           density="compact"
           hide-details
           spellcheck="false"
-          @update:model-value="text => values.edit(row.name, text)"
-          @blur="values.commit(row.name)"
-          @keydown.enter="values.commit(row.name)"
         />
+        <VBtn type="submit" color="primary" variant="tonal" size="small" prepend-icon="mdi-plus">Add variable</VBtn>
+      </form>
 
-        <button
-          class="variable__toggle text-caption"
-          :aria-expanded="dataOpen === row.name"
-          @click="toggleData(row.name)"
-        >
-          <VIcon
-            :icon="dataOpen === row.name ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-            size="14"
-            aria-hidden="true"
+      <EmptyState
+        v-if="!rows.length"
+        icon="mdi-variable"
+        title="No variables yet"
+        description="Add one above, or type a new name in an element's Behavior and it is created for you."
+      />
+
+      <ul v-else class="variables-view__list">
+        <li v-for="row in rows" :key="row.name" class="variable">
+          <div class="variable__head">
+            <VIcon
+              :icon="VARIABLE_TYPE_VIEW[row.type].icon"
+              size="16"
+              :title="VARIABLE_TYPE_VIEW[row.type].label"
+              aria-hidden="true"
+            />
+            <code class="variable__name">{{ row.name }}</code>
+            <span class="sr-only">{{ VARIABLE_TYPE_VIEW[row.type].label }}</span>
+            <VSpacer />
+            <VMenu v-if="row.elementCount" location="bottom end" :close-on-content-click="false">
+              <template #activator="{ props: menu }">
+                <VBtn v-bind="menu" size="x-small" variant="text" append-icon="mdi-menu-down">
+                  {{ countLabel(row.elementCount) }}
+                </VBtn>
+              </template>
+              <VCard min-width="260" max-width="340">
+                <VCardText class="text-body-2">
+                  Deleting <code>{{ row.name }}</code> would leave {{ countLabel(row.elementCount).toLowerCase() }}
+                  reading nothing. Press Undo if you change your mind.
+                </VCardText>
+                <VCardActions>
+                  <VSpacer />
+                  <VBtn color="error" size="small" variant="tonal" @click="remove(row)">Delete anyway</VBtn>
+                </VCardActions>
+              </VCard>
+            </VMenu>
+            <VChip v-else size="x-small" label color="info" variant="tonal">Not used</VChip>
+            <VBtn
+              v-if="!row.elementCount"
+              icon="mdi-delete-outline"
+              size="x-small"
+              variant="text"
+              color="error"
+              :aria-label="`Delete ${row.name}`"
+              @click="remove(row)"
+            />
+          </div>
+
+          <VTextField
+            :model-value="values.shown(row.name, formatVariableValue(row.value))"
+            :label="`Starting value of ${row.name}`"
+            variant="outlined"
+            density="compact"
+            hide-details
+            spellcheck="false"
+            @update:model-value="text => values.edit(row.name, text)"
+            @blur="values.commit(row.name)"
+            @keydown.enter="values.commit(row.name)"
           />
-          {{ store.project.sources?.[row.name] ? `Data from ${store.project.sources[row.name].url}` : 'Data' }}
-        </button>
-        <DataSourceFields v-if="dataOpen === row.name" :name="row.name" />
 
-        <button
-          v-if="row.elementCount"
-          class="variable__toggle text-caption"
-          :aria-expanded="expanded === row.name"
-          @click="toggle(row.name)"
-        >
-          <VIcon
-            :icon="expanded === row.name ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-            size="14"
-            aria-hidden="true"
-          />
-          Where it is used
-        </button>
-        <ul v-if="expanded === row.name" class="variable__usages">
-          <li v-for="(usage, position) in row.usages" :key="`${usage.nodeId}:${usage.kind}:${position}`">
-            <button class="variable__usage" :title="`${usage.pageName}: ${usageTitle(usage)}`" @click="goTo(usage)">
-              <span class="variable__usage-name">{{ usage.nodeName }}</span>
-              <span class="text-medium-emphasis">{{ USAGE_LABELS[usage.kind] }} · {{ usage.pageName }}</span>
-            </button>
-          </li>
-        </ul>
-      </li>
-    </ul>
+          <button
+            class="variable__toggle text-caption"
+            :aria-expanded="dataOpen === row.name"
+            @click="toggleData(row.name)"
+          >
+            <VIcon
+              :icon="dataOpen === row.name ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+              size="14"
+              aria-hidden="true"
+            />
+            {{ store.project.sources?.[row.name] ? `Data from ${store.project.sources[row.name].url}` : 'Data' }}
+          </button>
+          <DataSourceFields v-if="dataOpen === row.name" :name="row.name" />
 
-    <ComputedVariables />
-  </div>
+          <button
+            v-if="row.elementCount"
+            class="variable__toggle text-caption"
+            :aria-expanded="expanded === row.name"
+            @click="toggle(row.name)"
+          >
+            <VIcon
+              :icon="expanded === row.name ? 'mdi-chevron-down' : 'mdi-chevron-right'"
+              size="14"
+              aria-hidden="true"
+            />
+            Where it is used
+          </button>
+          <ul v-if="expanded === row.name" class="variable__usages">
+            <li v-for="(usage, position) in row.usages" :key="`${usage.nodeId}:${usage.kind}:${position}`">
+              <button class="variable__usage" :title="`${usage.pageName}: ${usageTitle(usage)}`" @click="goTo(usage)">
+                <span class="variable__usage-name">{{ usage.nodeName }}</span>
+                <span class="text-medium-emphasis">{{ USAGE_LABELS[usage.kind] }} · {{ usage.pageName }}</span>
+              </button>
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <ComputedVariables />
+    </div>
+  </template>
 </template>
 
 <style scoped>

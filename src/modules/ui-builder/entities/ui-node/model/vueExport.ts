@@ -59,7 +59,7 @@ function declaredVariables(used: string[], { computed, sources }: VariableSettin
   return [...names]
 }
 
-interface Declarations {
+export interface Declarations {
   /** `const x = ref(…)` and `computed(…)` lines. */
   lines: string[]
   /** The requests that fill the data sources. */
@@ -67,7 +67,7 @@ interface Declarations {
   usesComputed: boolean
 }
 
-function declarations(
+export function declarations(
   names: string[],
   state: Record<string, unknown>,
   settings: VariableSettings,

@@ -139,3 +139,13 @@ export { bindingRoots, findVariableUsages, UsageKind } from './model/variableUsa
 export type { VariableUsage } from './model/variableUsage'
 export type { Issue } from './model/projectAudit'
 export type { PreviewSnapshot } from './model/previewSnapshot'
+
+export { BranchKind, LogicMode } from './model/enums'
+export { MAX_SCRIPT_LENGTH } from './model/documentValidator'
+export { isScriptProject } from './model/logicMode'
+export { convertToScriptProject } from './model/scriptConversion'
+export { exportScriptProject, ScriptFileKind, unreadableScripts } from './model/scriptExport'
+export type { ScriptExport, ScriptFile } from './model/scriptExport'
+export { loopNames, namesAt } from './model/scriptScope'
+export type { LoopNames } from './model/types'
+export { parseProject, serializeProject } from './model/document'

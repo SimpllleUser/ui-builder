@@ -1,4 +1,13 @@
-import { exportLayout, exportPage, exportPrefab, StateSource, type VueFile } from '../../../entities/ui-node'
+import {
+  exportLayout,
+  exportPage,
+  exportPrefab,
+  exportScriptProject,
+  isScriptProject,
+  ScriptFileKind,
+  StateSource,
+  type VueFile,
+} from '../../../entities/ui-node'
 import type { Page, Prefab, Project, UiNode } from '../../../entities/ui-node'
 import { toPascalCase } from '../../../../../shared/lib/pascalCase'
 
@@ -31,8 +40,26 @@ function uniqueFileName(title: string, kind: ExportTargetKind, taken: Set<string
   return `${name}.vue`
 }
 
+const SCRIPT_TARGET_KINDS: Record<ScriptFileKind, ExportTargetKind> = {
+  [ScriptFileKind.Page]: ExportTargetKind.Page,
+  [ScriptFileKind.Layout]: ExportTargetKind.Layout,
+  [ScriptFileKind.Component]: ExportTargetKind.Component,
+  [ScriptFileKind.Block]: ExportTargetKind.Component,
+}
+
+/** With code the files work together (they share a store), so they are shown as the project export writes them. */
+function scriptTargets(project: Project, prefabs: Prefab[]): ExportTarget[] {
+  return exportScriptProject(project, prefabs).files.map(file => ({
+    id: file.id,
+    kind: SCRIPT_TARGET_KINDS[file.kind],
+    title: file.title,
+    file: { fileName: file.path.slice(file.path.lastIndexOf('/') + 1), code: file.code },
+  }))
+}
+
 /** Everything that can be exported as code: each page, the shared layout and each saved component. */
 export function buildExportTargets(project: Project, prefabs: Prefab[]): ExportTarget[] {
+  if (isScriptProject(project)) return scriptTargets(project, prefabs)
   const taken = new Set<string>()
   const targets: ExportTarget[] = []
   const add = (id: string, kind: ExportTargetKind, title: string, build: (fileName: string) => VueFile) =>

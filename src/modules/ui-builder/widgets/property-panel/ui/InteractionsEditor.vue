@@ -6,6 +6,7 @@ import {
   EventName,
   eventsFor,
   hasValidation,
+  isScriptProject,
   useUiTreeStore,
   withActions,
   actionsOf,
@@ -15,6 +16,7 @@ import { BehaviorKind, EVENT_OF_KIND } from '../model/behaviorKinds'
 import { computed, ref, watch } from 'vue'
 import EmptyState from '../../../../../shared/ui/EmptyState.vue'
 import ActionChain from './ActionChain.vue'
+import CodeLogicFields from './CodeLogicFields.vue'
 import ConditionField from './ConditionField.vue'
 import RulesEditor from './RulesEditor.vue'
 import VariableField from './VariableField.vue'
@@ -23,6 +25,7 @@ import { useEnsureVariable } from '../model/useEnsureVariable'
 const props = defineProps<{ node: UiNode }>()
 const store = useUiTreeStore()
 
+const isScript = computed(() => isScriptProject(store.project))
 const isTable = computed(() => clickEventOf(props.node.type) === ClickEvent.Row)
 interface BehaviorView {
   title: () => string
@@ -186,6 +189,7 @@ const valueHint = (kind: BehaviorKind) => {
         @update:model-value="name => setVariableLogic(BehaviorKind.VFor, name)"
       />
     </div>
+    <CodeLogicFields v-if="isScript" :node="node" class="mt-3" />
   </section>
 </template>
 

@@ -1,6 +1,9 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import {
+  convertToScriptProject,
   countPages,
+  parseProject,
+  serializeProject,
   emptyProjectDocument,
   SaveRejectedError,
   SaveState,
@@ -293,6 +296,20 @@ export function createProjectSession(sources: SessionSources) {
     return true
   }
 
+  /** A copy whose variables, formulas and conditions are written as code; the original stays as it is. */
+  const duplicateWithCode = async (id: string) => {
+    if (id === currentProjectId.value && !(await allSaved())) return false
+    const text = await repository.readDocument(id)
+    const source = (await repository.listProjects()).find(project => project.id === id)
+    if (!text || !source) throw new Error('The project could not be read.')
+    const copy = await repository.createProject({
+      name: uniqueProjectName(await repository.listProjects(), `${source.name} (code)`),
+      document: serializeProject(convertToScriptProject(parseProject(text))),
+    })
+    await announce(copy.id)
+    return true
+  }
+
   /** Leaves the open project without saving it: it is being deleted, or already was. */
   const replaceCurrent = async () => {
     const leftId = currentProjectId.value
@@ -410,6 +427,7 @@ export function createProjectSession(sources: SessionSources) {
     create,
     rename,
     duplicate,
+    duplicateWithCode,
     remove,
     start,
   }

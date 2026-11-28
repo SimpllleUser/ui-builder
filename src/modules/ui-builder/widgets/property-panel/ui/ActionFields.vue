@@ -6,6 +6,7 @@ import {
   createAction,
   isActionType,
   isComputed,
+  isScriptProject,
   lacksVariable,
   newVariableValue,
   useUiTreeStore,
@@ -13,6 +14,7 @@ import {
   type UiAction,
 } from '../../../entities/ui-node'
 import VariableField from './VariableField.vue'
+import { inputValue } from '../../../../../shared/lib/dom'
 import { useEnsureVariable } from '../model/useEnsureVariable'
 
 /** One action of an event: what to do and with what. */
@@ -26,10 +28,13 @@ const store = useUiTreeStore()
 const ensureVariable = useEnsureVariable(store)
 
 const NO_ACTION = 'none'
-const actionTypes = [
+const actionTypes = computed(() => [
   { title: 'Nothing', value: NO_ACTION },
-  ...Object.values(ActionType).map(type => ({ title: actionLabel(type), value: type })),
-]
+  // Code is only offered where it can run; a project without code still shows an action that already has it.
+  ...Object.values(ActionType)
+    .filter(type => type !== ActionType.Run || isScriptProject(store.project) || props.action?.type === type)
+    .map(type => ({ title: actionLabel(type), value: type })),
+])
 const VALUE_LABELS: Partial<Record<ActionType, string>> = {
   [ActionType.Set]: 'New value (true, 3, text)',
   [ActionType.Append]: 'Value to add (text, {{ name }} or JSON)',
@@ -63,6 +68,7 @@ const changeType = (type: unknown) => {
 const setPath = (to: string) => props.action?.type === ActionType.Navigate && emit('change', { ...props.action, to })
 const setMessage = (message: string) =>
   props.action?.type === ActionType.Notify && emit('change', { ...props.action, message })
+const setCode = (code: string) => props.action?.type === ActionType.Run && emit('change', { ...props.action, code })
 const setValue = (value: string) =>
   props.action && 'value' in props.action && emit('change', { ...props.action, value })
 const setKey = (key: string) => {
@@ -82,6 +88,16 @@ const setKey = (key: string) => {
     hide-details
     class="mb-3"
     @update:model-value="changeType"
+  />
+  <VTextField
+    v-if="action?.type === ActionType.Run"
+    :model-value="action.code"
+    label="Code, such as add(item)"
+    variant="outlined"
+    density="compact"
+    hide-details="auto"
+    spellcheck="false"
+    @change="(event: Event) => setCode(inputValue(event))"
   />
   <VCombobox
     v-if="action?.type === ActionType.Navigate"

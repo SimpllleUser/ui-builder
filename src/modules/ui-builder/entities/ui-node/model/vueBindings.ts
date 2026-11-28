@@ -27,26 +27,29 @@ export function pathToJs(path: string): string {
 }
 
 /** A value that is only `{{ path }}` keeps its type; mixed text becomes a template literal, like in Preview. */
-export function bindText(text: string): BoundText {
+export function bindText(text: string, toCode: (inside: string) => string = pathToJs): BoundText {
   const full = FULL_BINDING.exec(text)
-  if (full) return { dynamic: true, code: pathToJs(full[1]) }
+  if (full) return { dynamic: true, code: toCode(full[1]) }
   if (!text.includes('{{')) return { dynamic: false, code: text }
   let code = ''
   let last = 0
   for (const match of text.matchAll(BINDING)) {
-    code += templateLiteralText(text.slice(last, match.index)) + `\${${pathToJs(match[1])} ?? ''}`
+    const inside = toCode(match[1])
+    // An expression such as `a || b` cannot stand beside `??` without parentheses.
+    const operand = /^[\w$.?[\]]+$/.test(inside) ? inside : `(${inside})`
+    code += templateLiteralText(text.slice(last, match.index)) + `\${${operand} ?? ''}`
     last = match.index + match[0].length
   }
   return { dynamic: true, code: `\`${code}${templateLiteralText(text.slice(last))}\`` }
 }
 
 /** Text of an element as it goes between tags: `{{ }}` values stay, characters of markup are escaped. */
-export function bindTextForTemplate(text: string): string {
+export function bindTextForTemplate(text: string, toCode: (inside: string) => string = pathToJs): string {
   const escape = (chunk: string) => chunk.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   let result = ''
   let last = 0
   for (const match of text.matchAll(BINDING)) {
-    result += escape(text.slice(last, match.index)) + `{{ ${pathToJs(match[1])} }}`
+    result += escape(text.slice(last, match.index)) + `{{ ${toCode(match[1])} }}`
     last = match.index + match[0].length
   }
   return result + escape(text.slice(last))

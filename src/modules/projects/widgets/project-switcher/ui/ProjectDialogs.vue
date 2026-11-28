@@ -45,6 +45,11 @@ const rename = (name: string) => {
     await reload()
   })
 }
+const duplicateWithCode = (project: ProjectDetails) =>
+  attempt(async () => {
+    await props.session.duplicateWithCode(project.id)
+    await reload()
+  })
 const duplicate = (project: ProjectDetails) =>
   attempt(async () => {
     await props.session.duplicate(project.id)
@@ -77,6 +82,7 @@ const remove = () => {
           @open="open"
           @rename="renaming = $event"
           @duplicate="duplicate"
+          @duplicate-with-code="duplicateWithCode"
           @export="exportProject"
           @delete="deleting = $event"
         />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { isNodeEmpty, useUiTreeStore } from '../../../entities/ui-node'
+import { isNodeEmpty, isScriptProject, useUiTreeStore } from '../../../entities/ui-node'
 import { mirrorStyles } from '../../../../../shared/lib/mirrorStyles'
 import { PREVIEW_FRAME_STYLE } from '../model/previewFrameStyle'
 import PreviewPage from './PreviewPage.vue'
@@ -12,6 +12,7 @@ const props = defineProps<{ viewport: number; zoom: number; previewOnly?: boolea
 const emit = defineEmits<{ exit: [] }>()
 const store = useUiTreeStore()
 const previewTarget = ref<HTMLElement | null>(null)
+const isScript = computed(() => isScriptProject(store.project))
 // In Preview the page itself may be empty even when a shared layout fills the screen around it.
 const previewPageEmpty = computed(() => isNodeEmpty(store.previewPage.root))
 // The frame follows the editor's styles, so theme changes reach an open preview.
@@ -35,6 +36,15 @@ const loadPreview = (event: Event) => {
 
 <template>
   <div class="preview-workspace">
+    <VAlert
+      v-if="isScript"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="preview-empty"
+      title="Preview does not run code yet"
+      text="Elements are shown without their data. Running the code of a project arrives in the next stage; the code export works now."
+    />
     <VAlert
       v-if="previewPageEmpty"
       type="info"

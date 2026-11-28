@@ -1,5 +1,5 @@
 import type { StyleMap } from '../../../../../shared/lib/inlineStyle'
-import type { ActionType, Breakpoint, EventName, PrefabPropType, RuleType } from './enums'
+import type { ActionType, BranchKind, Breakpoint, EventName, LogicMode, PrefabPropType, RuleType } from './enums'
 
 /** What a larger screen changes in the element's style; everything else is inherited. `xs` is the style itself. */
 export type ResponsiveStyles = Partial<Record<Exclude<Breakpoint, Breakpoint.Xs>, StyleMap>>
@@ -16,6 +16,7 @@ export type UiAction =
   | { type: ActionType.Notify; message: string }
   /** Puts the variables of the surrounding form back to their starting values. */
   | { type: ActionType.ResetForm }
+  | { type: ActionType.Run; code: string }
 
 /** The actions of one event: one alone is stored as it is, several as a list that runs in order. */
 export type EventActions = UiAction | UiAction[]
@@ -48,6 +49,14 @@ export interface InstanceLink {
   stamp?: string
 }
 
+/** The names a repeated element gives each copy; `item` and `index` when missing. */
+export interface LoopNames {
+  item?: string
+  index?: string
+  /** What tells copies apart; the position when missing. */
+  key?: string
+}
+
 export interface UiNode {
   id: string
   /** The component's name, such as `VBtn`, `VCard` or `div`. */
@@ -63,6 +72,13 @@ export interface UiNode {
   vIf?: string
   /** State key holding an array (or a number) to repeat this element for; exposes `item` and `index`. */
   vFor?: string
+  loop?: LoopNames
+  /** Makes this element an alternative of the one before it. `vIf` is then the `else-if` condition. */
+  branch?: BranchKind
+  /** Like `vIf`, but the element stays on the page and is only hidden. */
+  vShow?: string
+  /** Variables and functions of this element and what is inside it. */
+  script?: string
   events?: UiNodeEvents
   responsive?: ResponsiveStyles
   /** Checks of a form field. */
@@ -76,12 +92,17 @@ export interface Page {
   name: string
   path: string
   root: UiNode
+  script?: string
 }
 
 /** Shared styles by name; elements use one through a CSS class. */
 export type StyleClasses = Record<string, StyleMap>
 
 export interface Project {
+  /** `Legacy` when missing. */
+  logic?: LogicMode
+  /** The global script, shared by every page. */
+  script?: string
   pages: Page[]
   /** Shared layout. Its `PageOutlet` element is replaced by the current page in preview. */
   layout: UiNode | null
