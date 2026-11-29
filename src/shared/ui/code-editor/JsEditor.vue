@@ -17,7 +17,7 @@ const props = defineProps<{
   /** One-based, highlighted together with its result. */
   activeLine: number
 }>()
-const emit = defineEmits<{ commit: []; line: [line: number] }>()
+const emit = defineEmits<{ commit: []; line: [line: number]; point: [name: string | null] }>()
 const text = defineModel<string>({ required: true })
 
 const field = ref<HTMLTextAreaElement>()
@@ -30,12 +30,14 @@ const {
   hover,
   move: onMouseMove,
   hide: hideHover,
+  leave: leaveText,
 } = useHover({
   client: props.types,
   field,
   text,
   typeProblems: () => props.typeProblems,
   runErrors: () => props.errors,
+  onName: name => emit('point', name),
 })
 
 const anchor = computed(() => {
@@ -120,7 +122,7 @@ const onClick = () => {
       @scroll="(sync(), hideHover())"
       @blur="close"
       @mousemove="onMouseMove"
-      @mouseleave="hideHover"
+      @mouseleave="leaveText"
     />
     <EditorHoverCard v-if="hover && !suggestions.length" :hover="hover" :scroll-left="scrollLeft" />
     <CompletionList

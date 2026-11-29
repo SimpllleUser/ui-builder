@@ -63,6 +63,16 @@ const describe = values =>
     value: (JSON.stringify(value) ?? 'undefined').slice(0, MAX_VALUE_TEXT),
   }))
 
+/** What the scripts of the elements hold, copy by copy, functions left out. */
+const locals = () =>
+  [...instances].flatMap(([copy, { names, nodeId }]) =>
+    Object.keys(names).flatMap(name => {
+      const value = __try(nodeId, () => names[name])
+      if (typeof value === 'function') return []
+      return [{ copy, owner: nodeId, name, value: JSON.stringify(__plain(value)) ?? 'undefined' }]
+    }),
+  )
+
 /** Drops what belonged to copies that are no longer on the page. */
 function sweep() {
   for (const [key, instance] of instances)
@@ -80,17 +90,32 @@ function render() {
   if (!currentPage || currentPage.id !== current.value) open(current.value)
   seen = new Set()
   handlers.clear()
+  drawnReads.clear()
   // Read, so that news cause a render.
   void news.value
   const tree = __try('', () => (layout ? layout() : currentPage?.render())) ?? null
   sweep()
   const values = state()
   const pageId = currentPage?.id ?? ''
-  const view = { tree, pageId, variables: describe(values), state: values, memory: remembered(), problems, logs }
+  const view = {
+    tree,
+    pageId,
+    variables: describe(values),
+    state: values,
+    memory: remembered(),
+    locals: locals(),
+    problems,
+    logs,
+  }
   send({ type: WorkerMessage.Render, ...view })
+  // Afterwards: worked out inside this effect, the reading would make the effect depend on all of it.
+  if (watched) queueMicrotask(sendReaders)
   const appear = pendingMounted.splice(0)
   if (appear.length && mountedRuns++ < MAX_MOUNTED) queueMicrotask(() => appear.forEach(run => run({})))
 }
+
+const sendReaders = () =>
+  send({ type: WorkerMessage.Readers, keys: watched ? (__try('', () => readerKeys(watched)) ?? []) : [] })
 
 /** Preview sends no requests: a data source of the project answers with its sample data. */
 self.fetch = url => {
@@ -165,6 +190,10 @@ async function start({ code, pageId, sources, carried: previous }) {
 
 const HOST = {
   [HostMessage.Start]: start,
+  [HostMessage.Watch]({ variable }) {
+    watched = variable
+    sendReaders()
+  },
   [HostMessage.Event]({ key, event, args }) {
     stopCarrying()
     handlers.get(key)?.on[event]?.(args ?? {})
@@ -186,7 +215,17 @@ self.onmessage = async ({ data }) => {
     await HOST[data.type](data)
   } catch (error) {
     report('', error)
-    send({ type: WorkerMessage.Render, tree: null, pageId: '', variables: [], state: {}, memory: {}, problems, logs })
+    send({
+      type: WorkerMessage.Render,
+      tree: null,
+      pageId: '',
+      variables: [],
+      state: {},
+      memory: {},
+      locals: [],
+      problems,
+      logs,
+    })
   }
   // After the renders this caused: one that never ends is a stuck run as much as a handler is.
   await nextTick()

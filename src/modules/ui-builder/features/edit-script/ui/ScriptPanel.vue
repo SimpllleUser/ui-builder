@@ -12,6 +12,7 @@ import {
 } from '../../../entities/ui-node'
 import { createTypeClient } from '../../../../../shared/lib/js-language'
 import { useScriptDraft } from '../model/useScriptDraft'
+import { usePointedVariable } from '../model/usePointedVariable'
 import { useScriptPanel } from '../model/useScriptPanel'
 import ScriptEditor from './ScriptEditor.vue'
 
@@ -70,6 +71,8 @@ const runErrors = computed(() => {
   const problems = isDirty.value ? [] : store.scriptProblems
   return new Map(problems.flatMap(item => (item.script === key && item.line ? [[item.line, item.message]] : [])))
 })
+
+const pointAt = usePointedVariable(target, text)
 
 const height = ref(DEFAULT_HEIGHT)
 const resize = (next: number) => (height.value = Math.min(Math.max(next, MIN_HEIGHT), window.innerHeight - ROOM_LEFT))
@@ -134,6 +137,7 @@ const startResize = (event: PointerEvent) => {
           :line="panel.line"
           :jump="panel.jump"
           @apply="apply"
+          @point="pointAt"
         />
       </div>
     </template>

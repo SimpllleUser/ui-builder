@@ -20,6 +20,8 @@ import PreviewMessage from './PreviewMessage.vue'
 import PreviewToolbar from './PreviewToolbar.vue'
 import PreviewFrame from './PreviewFrame.vue'
 import ScriptProblems from './ScriptProblems.vue'
+import PreviewActivity from './PreviewActivity.vue'
+import { usePreviewHighlights } from '../model/usePreviewHighlights'
 import CanvasEmptyState from './CanvasEmptyState.vue'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import MeasureOverlay from './MeasureOverlay.vue'
@@ -36,6 +38,8 @@ const viewport = ref(1280)
 const zoom = ref(100)
 const canvas = ref<HTMLElement>()
 const empty = computed(() => isNodeEmpty(rootNode.value))
+// A component is previewed here; a page is drawn, and marked, inside the Preview frame.
+usePreviewHighlights(() => (isRunningCode.value ? canvas.value : null))
 // The canvas stands for the screen size being edited, and Preview opens on the same one.
 const canvasWidth = computed(() =>
   store.editingBreakpoint ? `${BREAKPOINT_WIDTHS[store.editingBreakpoint]}px` : undefined,
@@ -147,6 +151,7 @@ const leaveCanvas = (event: DragEvent) => {
         <VBtn size="small" variant="text" class="ml-2" @click="store.stopEditingPrefab()">Done</VBtn>
       </VAlert>
       <ScriptProblems v-if="isRunningCode" />
+      <PreviewActivity v-if="isRunningCode" />
       <component :is="'style'">{{ previewStyles }}</component>
       <div class="canvas-device" :style="{ width: isPreviewMode ? undefined : canvasWidth }">
         <ThemeDefaultsProvider>

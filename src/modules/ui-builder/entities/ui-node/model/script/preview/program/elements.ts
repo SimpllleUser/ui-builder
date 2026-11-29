@@ -14,8 +14,8 @@ import { binding, expression } from './expressions'
 import { handler } from './handlers'
 
 /** The object that describes one element: what it reads, writes and does. */
-function description(context: ProgramContext, node: UiNode, key: string): string {
-  const parts: string[] = []
+function description(context: ProgramContext, node: UiNode, key: string, around: string[]): string {
+  const parts: string[] = around.length ? [`around: [${around.join(', ')}]`] : []
   if (node.type === TEXT_NODE_TYPE) parts.push(`text: ${binding(context, node, node.name)}`)
   const bound = Object.entries(node.props).filter(
     (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].includes('{{'),
@@ -90,13 +90,16 @@ function slotParts(context: ProgramContext, node: UiNode, keyName: string): stri
     )
 }
 
-/** Writes statements that push one element (with its children and slots) into `__out`. */
-export function element(context: ProgramContext, node: UiNode): string {
+/**
+ * Writes statements that push one element (with its children and slots) into `__out`. `around` is the code that
+ * decided it is there: conditions and the repeated list.
+ */
+export function element(context: ProgramContext, node: UiNode, around: string[] = []): string {
   const own = `${context.key} + '/' + ${json(node.id)}`
   const keyName = nextName(context, 'k')
   const formKey = isForm(node) ? keyName : context.formKey
   const { inner, setup } = withScript({ ...context, key: keyName, formKey }, node, keyName)
-  const parts = [`const __node = __element(${description(inner, node, keyName)})`]
+  const parts = [`const __node = __element(${description(inner, node, keyName, around)})`]
   if (node.type === OUTLET_NODE_TYPE) parts.push('__node.page = __outlet()')
   if (node.children.length) parts.push(`__node.children = ${list(inner, node.children)}`)
   parts.push(...slotParts(inner, node, keyName))
@@ -104,9 +107,9 @@ export function element(context: ProgramContext, node: UiNode): string {
 }
 
 /** An element, once for each item when it is repeated. `condition` is checked for every copy. */
-function repeated(context: ProgramContext, node: UiNode, condition: string | null): string {
+function repeated(context: ProgramContext, node: UiNode, condition: string | null, around: string[]): string {
   const source = node.vFor?.trim()
-  if (!source) return element(context, node)
+  if (!source) return element(context, node, around)
   const { item, index } = loopNames(node)
   const holder = nextName(context, 'h')
   const layer = nextName(context, 'l')
@@ -119,32 +122,40 @@ function repeated(context: ProgramContext, node: UiNode, condition: string | nul
   }
   const keyCode = node.loop?.key?.trim()
   const key = keyCode ? `(${expression(inner, node, keyCode)})()` : '__index'
-  return `for (const [__item, __index] of __each((${expression(context, node, source)})())) {
+  const list = expression(context, node, source)
+  const perCopy = condition?.replace('__LAYER__', layer)
+  const deciding = [...around, list, ...(perCopy ? [`() => ${perCopy}`] : [])]
+  return `for (const [__item, __index] of __each((${list})())) {
   const ${item} = __item, ${index} = __index
   const ${layer} = { ${item}: __item, ${index}: __index }
   const ${copyKey} = ${context.key} + '#' + __copyKey(${keyCode ? `(() => { with (${layer}) { return ${key} } })()` : '__index'}, __index)
   const ${holder} = __holder(${copyKey} + ${json(node.id)}, ${layer})
-  ${condition ? `if (!(${condition.replace('__LAYER__', layer)})) continue\n` : ''}${element(inner, node)}
+  ${perCopy ? `if (!(${perCopy})) continue\n` : ''}${element(inner, node, deciding)}
 }`
 }
 
 /** A list of sibling elements, with their `v-if` chains and repeats. */
 export function list(context: ProgramContext, nodes: UiNode[]): string {
+  /** The conditions of the chain so far: an `else` is there because of all of them. */
+  let chain: string[] = []
   const statements = nodes.map(node => {
     const condition = node.vIf?.trim()
     if (node.branch) {
-      const check =
-        node.branch === BranchKind.Else || !condition ? 'true' : `(${expression(context, node, condition)})()`
-      return `if (!__chain) { if (${check}) { __chain = true\n${repeated(context, node, null)} } }`
+      const own = node.branch === BranchKind.Else || !condition ? null : expression(context, node, condition)
+      if (own) chain = [...chain, own]
+      return `if (!__chain) { if (${own ? `(${own})()` : 'true'}) { __chain = true\n${repeated(context, node, null, chain)} } }`
     }
-    if (!condition) return `{ __chain = false\n${repeated(context, node, null)} }`
+    chain = []
+    if (!condition) return `{ __chain = false\n${repeated(context, node, null, [])} }`
     if (node.vFor?.trim()) {
       // The condition sees each copy: it is written with the copy's layer in reach.
       const layer = `__l${context.serial.next + 1}`
       const perCopy: ProgramContext = { ...context, layers: [...context.layers, layer] }
-      return `{ __chain = false\n${repeated(context, node, `(${expression(perCopy, node, condition)})()`)} }`
+      return `{ __chain = false\n${repeated(context, node, `(${expression(perCopy, node, condition)})()`, [])} }`
     }
-    return `{ __chain = !!(${expression(context, node, condition)})()\nif (__chain) { ${repeated(context, node, null)} } }`
+    const own = expression(context, node, condition)
+    chain = [own]
+    return `{ __chain = !!(${own})()\nif (__chain) { ${repeated(context, node, null, chain)} } }`
   })
   return `(() => { const __out = []; let __chain = false\n${statements.join('\n')}\nreturn __out })()`
 }

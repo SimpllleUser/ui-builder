@@ -52,7 +52,7 @@ function __instance(key, nodeId, setup) {
   if (!instance) {
     const scope = effectScope(true)
     const names = scope.run(() => __try(nodeId, setup)) ?? __scope({})
-    instance = { scope, names }
+    instance = { scope, names, nodeId }
     instances.set(key, instance)
   }
   return instance.names
@@ -64,8 +64,19 @@ function textOf(value) {
   return typeof raw === 'object' ? JSON.stringify(__plain(raw)) : String(raw)
 }
 
-function __element({ id, key, text, props, show, model, setModel, on }) {
+/** Everything an element reads to be what it is, including what decided that it is there (`around`). */
+const readsOf = ({ text, props, show, model, around = [] }) => [
+  ...(text ? [() => textOf(text())] : []),
+  ...Object.values(props ?? {}).map(read => () => __plain(read())),
+  ...(show ? [show] : []),
+  ...(model ? [() => __plain(model())] : []),
+  ...around,
+]
+
+function __element(description) {
+  const { id, key, text, props, show, model, setModel, on } = description
   const node = { id, key, children: [], slots: {}, rows: {} }
+  drawnReads.set(key, readsOf(description))
   if (text) node.text = textOf(text())
   if (props) node.props = Object.fromEntries(Object.entries(props).map(([name, read]) => [name, __plain(read())]))
   if (show && !show()) node.isHidden = true

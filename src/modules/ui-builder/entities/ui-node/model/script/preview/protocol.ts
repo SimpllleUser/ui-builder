@@ -4,12 +4,25 @@ export enum HostMessage {
   Event = 'event',
   Model = 'model',
   Navigate = 'navigate',
+  /** Says which variable is pointed at, or that none is. */
+  Watch = 'watch',
 }
 
 export enum WorkerMessage {
   Render = 'render',
   Notify = 'notify',
   ResetForm = 'resetForm',
+  /** The keys of the elements that show the watched variable. */
+  Readers = 'readers',
+}
+
+/** A variable to find the readers of. Without `copy` and `owner` it is a shared or page one. */
+export interface WatchedVariable {
+  name: string
+  /** The one copy of an element whose own variable it is. */
+  copy?: string
+  /** The element whose own variable it is, in all its copies. */
+  owner?: string
 }
 
 /** One element as it is right now. What it is made of stays in the project, under `id`. */
@@ -45,8 +58,17 @@ export interface RuntimeProblem {
 /** What each script's data held at the start of the run and holds now, as JSON, by scope and name. */
 export type Memory = Record<string, Record<string, { initial: string; current: string }>>
 
+/** A variable of an element's own script, in one copy of the element. */
+export interface LocalValue {
+  copy: string
+  owner: string
+  name: string
+  value: string
+}
+
 export interface RenderPayload {
   memory: Memory
+  locals: LocalValue[]
   tree: ResolvedNode | null
   pageId: string
   variables: Array<{ name: string; value: string }>

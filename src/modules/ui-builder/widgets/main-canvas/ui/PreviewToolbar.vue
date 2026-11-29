@@ -15,6 +15,11 @@ const variables = computed(() =>
     ? store.scriptVariables
     : Object.entries(store.runtimeState).map(([name, value]) => ({ name, value: valueToText(value) })),
 )
+/** With code, pointing at a variable outlines the elements that show it. */
+const pointAt = (name: string | null) => {
+  if (!isScript.value) return
+  store.markScript(name ? { variable: { name } } : null)
+}
 // Why something is missing from the page: the elements a condition keeps out of sight right now.
 // With code the conditions are worked out away from here, so there is nothing to explain them with yet.
 const hiddenElements = computed(() =>
@@ -83,10 +88,19 @@ const pageItems = computed(() => store.pages.map(page => ({ title: page.name, su
     </template>
     <VCard min-width="240" class="pa-3">
       <div class="text-overline mb-1">Current values</div>
+      <div v-if="isScript" class="text-caption text-medium-emphasis mb-2">Point at one to see where it is shown.</div>
       <dl class="variable-list">
         <template v-for="variable in variables" :key="variable.name">
-          <dt>{{ variable.name }}</dt>
-          <dd>{{ variable.value }}</dd>
+          <dt
+            :tabindex="isScript ? 0 : undefined"
+            @mouseenter="pointAt(variable.name)"
+            @focus="pointAt(variable.name)"
+            @mouseleave="pointAt(null)"
+            @blur="pointAt(null)"
+          >
+            {{ variable.name }}
+          </dt>
+          <dd @mouseenter="pointAt(variable.name)" @mouseleave="pointAt(null)">{{ variable.value }}</dd>
         </template>
       </dl>
     </VCard>

@@ -104,3 +104,14 @@ export function newLine(code: string, start: number, end: number): TextEdit {
   const tail = isOpened && start === end && isBetweenPair(code, start) ? `\n${indent}` : ''
   return caretAt(start, end, inner + tail, start + inner.length)
 }
+
+/** The name at a position that stands on its own: not a property after a dot, not a number. */
+export function nameAt(code: string, position: number): string | null {
+  if (!WORD_CHARACTER.test(code[position] ?? '')) return null
+  let from = position
+  while (from > 0 && WORD_CHARACTER.test(code[from - 1])) from--
+  let to = position
+  while (to < code.length && WORD_CHARACTER.test(code[to])) to++
+  const isProperty = code[from - 1] === '.' && code[from - 2] !== '.'
+  return isProperty || /\d/.test(code[from]) ? null : code.slice(from, to)
+}

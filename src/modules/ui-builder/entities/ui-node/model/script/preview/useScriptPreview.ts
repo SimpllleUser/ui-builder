@@ -6,7 +6,8 @@ import { applyPrefabProps } from '../../prefabProps'
 import { walkNodes } from '../../treeUtils'
 import type { Page, Prefab, Project, UiNode } from '../../types'
 import { isScriptProject } from '../logicMode'
-import { buildProgram } from './program'
+import { InteractionKind } from './interactionLog'
+import { buildProgram, type ProgramSources } from './program'
 import {
   HostMessage,
   WorkerMessage,
@@ -15,10 +16,12 @@ import {
   type RuntimeProblem,
   type Memory,
 } from './protocol'
+import { useInteractions } from './useInteractions'
 import elementsSource from './runtime/elements.js?raw'
 import mainSource from './runtime/main.js?raw'
 import memorySource from './runtime/memory.js?raw'
 import problemsSource from './runtime/problems.js?raw'
+import readersSource from './runtime/readers.js?raw'
 import valuesSource from './runtime/values.js?raw'
 
 interface ScriptPreviewSources {
@@ -36,10 +39,20 @@ const RUNTIME = [
   memorySource,
   problemsSource,
   elementsSource,
+  readersSource,
   mainSource,
 ].join('\n')
 
-const NOTHING: RenderPayload = { tree: null, pageId: '', variables: [], state: {}, memory: {}, problems: [], logs: [] }
+const NOTHING: RenderPayload = {
+  tree: null,
+  pageId: '',
+  variables: [],
+  state: {},
+  memory: {},
+  locals: [],
+  problems: [],
+  logs: [],
+}
 
 export function useScriptPreview({ project, activePage, editingPrefab, isPreviewMode }: ScriptPreviewSources) {
   const isScript = computed(() => isScriptProject(project.value))
@@ -53,10 +66,22 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
   const forms = new Map<string, () => void>()
   let startPageId = ''
   const run = ref(0)
+  /** What is running now, for working out who reads what. */
+  let running: ProgramSources = { globalScript: '', pages: [], layout: null }
+  const interactions = useInteractions(
+    () => output.value,
+    () => elements.value,
+    // Nothing runs outside Preview, so there is no one to ask.
+    variable => isPreviewMode.value && void channel.send({ type: HostMessage.Watch, variable }),
+    () => running,
+  )
 
   const channel = createWorkerChannel(RUNTIME, {
     onMessage: data => {
-      if (data.type === WorkerMessage.Render) output.value = data as unknown as RenderPayload
+      if (data.type === WorkerMessage.Render) {
+        output.value = data as unknown as RenderPayload
+        interactions.observe(output.value)
+      } else if (data.type === WorkerMessage.Readers) interactions.setReaders(data.keys as string[])
       else if (data.type === WorkerMessage.Notify)
         message.value = { text: String(data.message), serial: (message.value?.serial ?? 0) + 1 }
       else if (data.type === WorkerMessage.ResetForm) forms.get(String(data.key))?.()
@@ -82,8 +107,10 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
     )
 
   /** Runs the code from the start; `from` is the page it opens on and the data it takes over. */
-  const launch = (from: { pageId: string; carried?: Memory }) => {
+  const launch = (from: { pageId: string; previous?: RenderPayload }) => {
     const program = sources()
+    running = program
+    interactions.reset(from.previous ?? null)
     const { code, problems } = buildProgram(program)
     const roots = [...program.pages.map(page => page.root), ...(program.layout ? [program.layout] : [])]
     elements.value = new Map(roots.flatMap(root => [...walkNodes(root)].map(node => [node.id, node] as const)))
@@ -93,12 +120,37 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
     message.value = null
     run.value++
     const pageId = program.pages.some(page => page.id === from.pageId) ? from.pageId : program.pages[0].id
-    return channel.restart({ type: HostMessage.Start, code, pageId, sources: mocks(), carried: from.carried })
+    const carried: Memory | undefined = from.previous?.memory
+    const done = channel.restart({ type: HostMessage.Start, code, pageId, sources: mocks(), carried })
+    if (from.previous) interactions.follow(InteractionKind.Code, 'Code applied', done)
+    return done
   }
   /** Back to how the preview began, with nothing left of what was done. */
   const restart = () => launch({ pageId: startPageId })
   /** Runs changed code where the person is, keeping the data whose starting value did not change. */
-  const refresh = () => launch({ pageId: output.value.pageId || startPageId, carried: output.value.memory })
+  const refresh = () =>
+    launch({
+      pageId: output.value.pageId || startPageId,
+      previous: output.value.tree ? output.value : undefined,
+    })
+
+  const dispatch = (key: string, event: EventName, args?: Record<string, unknown>) => {
+    const title = `${event[0].toUpperCase()}${event.slice(1)} on “${interactions.nameOfKey(key)}”`
+    const done = channel.send({ type: HostMessage.Event, key, event, args })
+    interactions.follow(InteractionKind.Action, title, done)
+    return done
+  }
+  const write = (key: string, value: unknown) => {
+    const title = `Input in “${interactions.nameOfKey(key)}”`
+    const done = channel.send({ type: HostMessage.Model, key, value })
+    interactions.follow(InteractionKind.Input, title, done)
+    return done
+  }
+  const navigate = (pageId: string) => {
+    const done = channel.send({ type: HostMessage.Navigate, pageId })
+    interactions.follow(InteractionKind.Action, 'Page chosen', done)
+    return done
+  }
   /** A preview starts on the page being edited. */
   const start = () => {
     startPageId = activePage.value.id
@@ -141,10 +193,10 @@ export function useScriptPreview({ project, activePage, editingPrefab, isPreview
     state: computed(() => output.value.state),
     problems: computed(() => [...buildProblems.value, ...output.value.problems]),
     logs: computed(() => output.value.logs),
-    dispatch: (key: string, event: EventName, args?: Record<string, unknown>) =>
-      channel.send({ type: HostMessage.Event, key, event, args }),
-    write: (key: string, value: unknown) => channel.send({ type: HostMessage.Model, key, value }),
-    navigate: (pageId: string) => channel.send({ type: HostMessage.Navigate, pageId }),
+    dispatch,
+    write,
+    navigate,
+    interactions,
     /** A form shown by the preview says how it is reset; the returned function forgets it. */
     registerForm: (key: string, reset: () => void) => {
       forms.set(key, reset)

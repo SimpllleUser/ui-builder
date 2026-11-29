@@ -13,7 +13,7 @@ const props = defineProps<{
   line: number
   jump: number
 }>()
-defineEmits<{ apply: [] }>()
+defineEmits<{ apply: []; point: [name: string | null] }>()
 const text = defineModel<string>({ required: true })
 
 const scoped = scopedTypeClient(props.types, props.scope)
@@ -45,6 +45,7 @@ onMounted(goToAsked)
         :active-line="activeLine"
         @line="activeLine = $event"
         @commit="$emit('apply')"
+        @point="$emit('point', $event)"
       />
     </div>
     <ul v-if="typeProblems.length" class="script-editor__problems text-warning" aria-label="Type errors">

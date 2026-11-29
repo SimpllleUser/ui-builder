@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef, type Ref } from 'vue'
-import type { TypeClient, TypeProblem } from '../../lib/js-language'
+import { nameAt, type TypeClient, type TypeProblem } from '../../lib/js-language'
 
 const DELAY_MS = 350
 
@@ -19,20 +19,30 @@ interface Sources {
   typeProblems: () => TypeProblem[]
   /** Errors of the run, by one-based line. */
   runErrors: () => ReadonlyMap<number, string>
+  /** Told at once which name the mouse is on, and when it leaves it. */
+  onName: (name: string | null) => void
 }
 
 /** The type and the errors of what the mouse rests on. The font is monospaced, so a point is a line and a column. */
-export function useHover({ client, field, text, typeProblems, runErrors }: Sources) {
+export function useHover({ client, field, text, typeProblems, runErrors, onName }: Sources) {
   const hover = shallowRef<Hover | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
   let asked = ''
+  let pointed: string | null = null
+  const point = (name: string | null) => {
+    if (name !== pointed) onName((pointed = name))
+  }
 
   const hide = () => {
     clearTimeout(timer)
     asked = ''
     hover.value = null
   }
-  onScopeDispose(hide)
+  const leave = () => {
+    hide()
+    point(null)
+  }
+  onScopeDispose(leave)
 
   const at = (event: MouseEvent) => {
     const input = field.value
@@ -70,14 +80,15 @@ export function useHover({ client, field, text, typeProblems, runErrors }: Sourc
   }
 
   const move = (event: MouseEvent) => {
-    const point = at(event)
-    const key = point ? `${point.row}:${point.column}` : ''
+    const found = at(event)
+    point(found ? nameAt(text.value, found.offset) : null)
+    const key = found ? `${found.row}:${found.column}` : ''
     if (key === asked) return
     hide()
-    if (!point) return
+    if (!found) return
     asked = key
-    timer = setTimeout(() => show(point), DELAY_MS)
+    timer = setTimeout(() => show(found), DELAY_MS)
   }
 
-  return { hover, move, hide }
+  return { hover, move, hide, leave }
 }

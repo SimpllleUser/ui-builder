@@ -25,6 +25,9 @@ import type { UiNode } from '../model/types'
 import { vuetifyRules } from '../model/validationRules'
 import { generatedSlots } from './generatedSlots'
 
+/** Lets the editor find the element that was drawn for a key. */
+export const PREVIEW_KEY_ATTRIBUTE = 'data-preview-key'
+
 /** Only properties the element has may be filled: the values come from code, the names must not. */
 const filled = (node: UiNode, values: Record<string, unknown> = {}) => ({
   ...node.props,
@@ -101,7 +104,11 @@ const ScriptNodeRenderer = defineComponent({
       if (element.type === TEXT_NODE_TYPE)
         return h(
           'span',
-          { style: ['display: inline-block; min-width: 8px;', hidden], class: element.classes },
+          {
+            style: ['display: inline-block; min-width: 8px;', hidden],
+            class: element.classes,
+            [PREVIEW_KEY_ATTRIBUTE]: resolved.key,
+          },
           resolved.text,
         )
       if (element.type === OUTLET_NODE_TYPE)
@@ -120,6 +127,7 @@ const ScriptNodeRenderer = defineComponent({
         {
           ...componentProps(element.type, shown),
           ...events(element),
+          [PREVIEW_KEY_ATTRIBUTE]: resolved.key,
           style: [style, hidden],
           class: [shown.class, ...element.classes, ...(behavior.editorClasses?.(shown) ?? []), rules?.className],
         },
