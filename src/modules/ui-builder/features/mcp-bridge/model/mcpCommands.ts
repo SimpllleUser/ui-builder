@@ -15,6 +15,7 @@ import { MCP_DIAGNOSTIC_COMMANDS } from './mcpDiagnosticCommands'
 import { MCP_HISTORY_COMMANDS } from './mcpHistoryCommands'
 import { MCP_COMPONENT_COMMANDS } from './mcpComponentCommands'
 import { MCP_STYLE_COMMANDS } from './mcpStyleCommands'
+import { MCP_SCRIPT_COMMANDS } from './mcpScriptCommands'
 import { createBuildCommands } from './mcpBuildCommands'
 import { applyStyleInput } from './mcpStyle'
 
@@ -42,10 +43,15 @@ export const MCP_COMMANDS: Record<string, McpCommand> = {
   ...MCP_STYLE_COMMANDS,
   ...MCP_HISTORY_COMMANDS,
   ...MCP_COMPONENT_COMMANDS,
+  ...MCP_SCRIPT_COMMANDS,
   get_document: store => ({
     editing: editingTarget(store),
     pages: pageSummary(store),
     hasLayout: !!store.project.layout,
+    // A project with code: `script` is the global code, `pageScript` that of the page being edited.
+    ...(store.project.logic
+      ? { logic: store.project.logic, script: store.project.script, pageScript: store.activePage.script }
+      : {}),
     state: store.project.state,
     ...(store.project.computed ? { computed: store.project.computed } : {}),
     ...(store.project.sources ? { sources: store.project.sources } : {}),

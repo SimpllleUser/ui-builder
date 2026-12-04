@@ -1,5 +1,7 @@
 import { evaluateExpression, expressionError, expressionVariables } from './expression'
+import { isScriptProject } from './script/logicMode'
 import { cloneNode } from './nodeUtils'
+import { globalBindings } from './script/scope'
 import type { Project } from './types'
 
 type Values = Record<string, unknown>
@@ -40,10 +42,10 @@ export function createRuntimeState(state: Values, computed: Formulas = {}): Valu
 }
 
 /** Every variable an element can read. */
-export const variableNames = (project: Pick<Project, 'state' | 'computed'>): string[] => [
-  ...Object.keys(project.state),
-  ...Object.keys(project.computed ?? {}),
-]
+export const variableNames = (project: Pick<Project, 'state' | 'computed' | 'logic' | 'script'>): string[] =>
+  isScriptProject(project)
+    ? globalBindings(project).map(binding => binding.name)
+    : [...Object.keys(project.state), ...Object.keys(project.computed ?? {})]
 
 export const isComputed = (project: Pick<Project, 'computed'>, name: string) =>
   Object.hasOwn(project.computed ?? {}, name)

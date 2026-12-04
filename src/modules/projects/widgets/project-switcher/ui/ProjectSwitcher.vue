@@ -52,6 +52,11 @@ const onToggle = (isOpen: boolean) => {
       <VDivider />
       <VListItem prepend-icon="mdi-plus" title="New project…" @click="emit('open', ProjectDialog.Create)" />
       <VListItem
+        prepend-icon="mdi-code-braces"
+        title="New project with code…"
+        @click="emit('open', ProjectDialog.CreateWithCode)"
+      />
+      <VListItem
         prepend-icon="mdi-folder-multiple-outline"
         title="All projects…"
         @click="emit('open', ProjectDialog.List)"

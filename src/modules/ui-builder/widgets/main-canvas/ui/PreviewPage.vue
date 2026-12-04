@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NodeRenderer, useUiTreeStore } from '../../../entities/ui-node'
+import { isScriptProject, NodeRenderer, ScriptNodeRenderer, useUiTreeStore } from '../../../entities/ui-node'
 import { ThemeDefaultsProvider, useProjectThemeVariant } from '../../../../theme/entities/theme-settings'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import PreviewMessage from './PreviewMessage.vue'
@@ -10,6 +10,7 @@ const store = useUiTreeStore()
 const { themeName } = useProjectThemeVariant()
 const previewStyles = usePreviewStyles()
 // A new key draws the page anew, so elements appear again. A shared layout stays while its pages change.
+const isScript = computed(() => isScriptProject(store.project))
 const previewKey = computed(() => `${store.project.layout ? 'layout' : store.previewPage.id}:${store.previewRun}`)
 </script>
 
@@ -17,7 +18,10 @@ const previewKey = computed(() => `${store.project.layout ? 'layout' : store.pre
   <div class="v-application preview-app" :class="`v-theme--${themeName}`">
     <component :is="'style'">{{ previewStyles }}</component>
     <ThemeDefaultsProvider>
-      <NodeRenderer :key="previewKey" :node="store.previewRoot" :in-page="!store.project.layout" />
+      <template v-if="isScript">
+        <ScriptNodeRenderer v-if="store.scriptTree" :key="store.previewRun" :resolved="store.scriptTree" />
+      </template>
+      <NodeRenderer v-else :key="previewKey" :node="store.previewRoot" :in-page="!store.project.layout" />
     </ThemeDefaultsProvider>
     <PreviewMessage />
   </div>

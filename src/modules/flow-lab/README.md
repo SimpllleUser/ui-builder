@@ -1,38 +1,16 @@
-# Flow lab (MVP, експеримент)
+# Code lab (`/?flow`)
 
-Блоковий редактор реактивної моделі даних. Окрема сторінка: `/?flow`.
+A page with the JavaScript sandbox alone, outside the editor: code with Vue's reactivity, results beside each
+line, temporary values, the history of watchers and of changes, TypeScript completion.
 
-**Видалити:** прибрати папку `src/modules/flow-lab` і гілку `isFlowLab` у `src/main.ts`.
-Зовні фіча бере лише `variableNameError` з `ui-builder/entities/ui-node` та `isInTextField` з `shared/lib/dom`.
+The page only shows the `script-playground` widget. What it is built from:
 
-## Структура
+- `src/shared/lib/js-sandbox/` — runs code in a sandboxed frame and worker and reports what every line produced
+  (`acorn` rewrites the code for that).
+- `src/shared/lib/js-language/` — highlighting, editing keys, TypeScript's completion, hover and type errors
+  (`typescript` runs in a worker of its own).
+- `src/modules/ui-builder/widgets/script-playground/` — the editor with its panels.
 
-- `formula/` — токенайзер, парсер, евалуатор, реєстр функцій, автодоповнення. Чистий TypeScript без Vue.
-- `model/` — схема, валідація, патчі, рушій `useFlow` (без UI).
-- `js/` — пробна пісочниця JavaScript (таб «Код»): переписування коду під показ значень (`acorn`), ізольоване виконання (`js/runner/` — те, що працює всередині воркера, з dev-збіркою Vue), підсвітка та підказки. Зі схемою flow не пов’язана. Підказки — `js/language/`: мовний сервіс TypeScript у власному воркері. Щоб прибрати, видаліть теку, `Js*.vue`, `useJsRun.ts`, `useTypeCompletion.ts`, таб у `FlowPage.vue` і пакет `acorn`, а `typescript` поверніть у devDependencies.
-- `content/` — тексти вкладки Tutorial і схеми вкладки Examples. Після зміни поведінки рушія оновіть їх.
-- `components/` — тільки відображення. Схему змінюють лише через `flow.apply(patch)`.
+The formula board that used to live here was removed; it is in the git history.
 
-Свідомо спрощено, поки це прототип: один зріз без шарів FSD, без тестів, схема в `localStorage`.
-
-Нова функція формул — один об'єкт у `formula/functions.ts`; парсер міняти не треба.
-
-## Інтеграція в UI Builder (після апруву)
-
-| Flow lab | Проєкт білдера | Що треба вирішити |
-| --- | --- | --- |
-| джерело даних | `project.state` | `ref`/`reactive` у проєкті не розрізняються |
-| константа | немає | нове поле або позначка «лише читання» |
-| обчислення | `project.computed` | там синтаксис jsep (`==`, `and`, `length()`), тут табличний (`=`, `AND`, `LEN()`): потрібен один евалуатор |
-| дія з кроками | `actions` у подіях елементів | зараз дії анонімні й живуть на елементі; потрібні іменовані дії проєкту і дія «запустити» |
-| реакція `ON CHANGE` | немає | нове; врахувати в Preview, перевірці проєкту та експорті |
-| функції реєстру | помічники в експорті Vue | кожна функція потребує свого JS-варіанта для експорту |
-| помилка обчислення | Preview читає як `undefined` | тут показується помилка біля блока |
-
-Також при інтеграції:
-
-- Рушій читає `state` сам; для Preview йому треба передавати стан із `usePreviewRuntime`
-  (включно з `sources`, які спочатку порожні, і `item`/`index` у повторах).
-- Збереження: замість `localStorage` — документ проєкту, тоді працюють Undo, checkpoints, імпорт/експорт і MCP.
-- Назви вже перевіряються правилами білдера, тож дані переносяться без перейменувань.
-- Перейменування (`model/rename.ts`) оновлює посилання лише в схемі flow; прив’язки `{{ name }}` елементів білдера треба буде оновлювати тим самим кроком.
+To remove the page: delete this folder and its line in `src/main.ts`.

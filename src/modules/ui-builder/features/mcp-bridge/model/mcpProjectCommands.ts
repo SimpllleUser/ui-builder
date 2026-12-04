@@ -15,7 +15,7 @@ export interface McpOpenedProject extends McpProject {
 export interface McpProjects {
   current(): McpProject | null
   list(): Promise<McpProject[]>
-  create(name: string): Promise<McpOpenedProject>
+  create(name: string, withCode: boolean): Promise<McpOpenedProject>
   open(id: string): Promise<McpOpenedProject>
   rename(id: string, name: string): Promise<void>
 }
@@ -48,7 +48,7 @@ async function findProject(projects: McpProjects, reference: unknown): Promise<M
 
 const PROJECT_COMMANDS: Record<string, (projects: McpProjects, args: Args) => Promise<unknown>> = {
   list_projects: async projects => ({ current: projects.current()?.id ?? null, projects: await projects.list() }),
-  create_project: (projects, a) => projects.create(String(a.name ?? '')),
+  create_project: (projects, a) => projects.create(String(a.name ?? ''), a.code === true),
   open_project: async (projects, a) => projects.open((await findProject(projects, a.id)).id),
   rename_project: async (projects, a) => {
     const { id } = await findProject(projects, a.id)

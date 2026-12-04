@@ -23,7 +23,7 @@ const reload = async () => {
 watch(dialog, value => {
   failure.value = ''
   if (value === ProjectDialog.List) attempt(reload)
-  if (value === ProjectDialog.Create) attempt(() => props.session.refresh())
+  if (value === ProjectDialog.Create || value === ProjectDialog.CreateWithCode) attempt(() => props.session.refresh())
 })
 
 const close = () => (dialog.value = null)
@@ -32,9 +32,9 @@ const open = (project: ProjectDetails) =>
     if (await props.session.open(project.id)) close()
     else failure.value = `Could not open “${project.name}”.`
   })
-const create = (name: string) => {
+const create = (name: string, withCode: boolean) => {
   dialog.value = null
-  attempt(() => props.session.create(name))
+  attempt(() => props.session.create(name, withCode))
 }
 const rename = (name: string) => {
   const project = renaming.value
@@ -45,6 +45,11 @@ const rename = (name: string) => {
     await reload()
   })
 }
+const duplicateWithCode = (project: ProjectDetails) =>
+  attempt(async () => {
+    await props.session.duplicateWithCode(project.id)
+    await reload()
+  })
 const duplicate = (project: ProjectDetails) =>
   attempt(async () => {
     await props.session.duplicate(project.id)
@@ -77,12 +82,16 @@ const remove = () => {
           @open="open"
           @rename="renaming = $event"
           @duplicate="duplicate"
+          @duplicate-with-code="duplicateWithCode"
           @export="exportProject"
           @delete="deleting = $event"
         />
       </VCardText>
       <VCardActions>
         <VBtn prepend-icon="mdi-plus" @click="dialog = ProjectDialog.Create">New project…</VBtn>
+        <VBtn prepend-icon="mdi-code-braces" @click="dialog = ProjectDialog.CreateWithCode"
+          >New project with code…</VBtn
+        >
         <VSpacer />
         <VBtn @click="close">Close</VBtn>
       </VCardActions>
@@ -94,7 +103,16 @@ const remove = () => {
     title="New project"
     action="Create"
     :projects="session.projects.value"
-    @submit="create"
+    @submit="name => create(name, false)"
+    @cancel="close"
+  />
+  <ProjectNameDialog
+    v-if="dialog === ProjectDialog.CreateWithCode"
+    title="New project with code"
+    action="Create"
+    hint="Logic is written as JavaScript with Vue: variables, functions and conditions in a code panel. Elements get their own code in the Behavior tab."
+    :projects="session.projects.value"
+    @submit="name => create(name, true)"
     @cancel="close"
   />
   <ProjectNameDialog

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { isComputed, parseLiteral, useUiTreeStore, variableNameError, variableNames } from '../../../entities/ui-node'
+import {
+  isComputed,
+  isScriptProject,
+  namesAt,
+  parseLiteral,
+  useUiTreeStore,
+  variableNameError,
+  variableNames,
+} from '../../../entities/ui-node'
 
 /**
  * Picks a variable by name. A name that does not exist yet is accepted and the parent creates the variable,
@@ -17,7 +25,9 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [name: string] }>()
 const store = useUiTreeStore()
 
-const names = computed(() => variableNames(store.project))
+const names = computed(() =>
+  isScriptProject(store.project) ? namesAt(store.project, store.selectedNodeId) : variableNames(store.project),
+)
 const draft = ref(props.modelValue ?? '')
 const menu = ref(false)
 watch(

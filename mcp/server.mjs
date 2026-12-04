@@ -257,6 +257,10 @@ const projectRef = z.string().describe('Project id or exact name')
 tool('list_projects', 'The projects saved in this browser, and which one is open.', {})
 tool('create_project', 'Create an empty project and open it. Later tools edit this project.', {
   name: z.string().describe('A name no other project has'),
+  code: z
+    .boolean()
+    .optional()
+    .describe('true: logic is written as JavaScript with Vue (set_script) instead of actions'),
 })
 tool(
   'open_project',
@@ -310,12 +314,35 @@ const action = z.union([
   z.object({ type: z.literal('remove'), key: z.string().describe('List variable'), value: z.string() }),
   z.object({ type: z.literal('notify'), message: z.string() }),
   z.object({ type: z.literal('resetForm') }),
+  z.object({ type: z.literal('run'), code: z.string().describe('Statements; only in a project with code') }),
 ])
 const actions = z.union([action, z.array(action), z.null()]).optional()
 tool(
   'set_event',
   'Set what events of an element do in preview. Each is one action, a list that runs in order, or null to clear; events not given stay. click: any element (a table row gives {{item}}). change: form fields and controls ({{value}}). submit: VForm, only when its rules pass; the button needs props type "submit". mounted: when the element appears. resetForm resets the surrounding form.',
   { id, click: actions, change: actions, submit: actions, mounted: actions },
+)
+tool(
+  'set_script',
+  'Only in a project with code. Write the JavaScript (Vue ref, reactive, computed, watch; router.push, showMessage) of the whole project (neither id nor page), of one page (page), or of one element and what is inside it (id). Replaces what was there; an empty code removes it. Answers with the errors check_project would report. Call preview_start to run the new code.',
+  {
+    code: z.string(),
+    page: z.string().optional().describe('Page id or path'),
+    id: z.string().optional().describe('Element id'),
+  },
+)
+const optionalText = z.union([z.string(), z.null()]).optional()
+tool(
+  'set_logic',
+  'Only in a project with code. What set_binding does not cover: vShow (hide but keep), branch (else-if or else of the element before; the else-if condition is its vIf), and for a repeat the names item and index and its key. Only what is given changes; null clears.',
+  {
+    id,
+    vShow: optionalText,
+    branch: z.union([z.enum(['else-if', 'else']), z.null()]).optional(),
+    item: optionalText,
+    index: optionalText,
+    key: optionalText,
+  },
 )
 const rules = z.union([
   z.array(
@@ -375,6 +402,12 @@ const subtree = z.lazy(() =>
       .describe('Short for events.click'),
     events: z.object({ click: actions, change: actions, submit: actions, mounted: actions }).optional(),
     rules: rules.optional().describe('Validation rules of a form field'),
+    vShow: z.string().optional().describe('Project with code only, as are branch, loop and script'),
+    branch: z.enum(['else-if', 'else']).optional(),
+    loop: z
+      .object({ item: z.string().optional(), index: z.string().optional(), key: z.string().optional() })
+      .optional(),
+    script: z.string().optional().describe('Code of this element and what is inside it'),
     children: z.array(subtree).optional(),
     slots: z.record(z.string(), z.array(subtree)).optional(),
   }),

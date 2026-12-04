@@ -1,6 +1,7 @@
 import { TEXT_NODE_TYPE, getNodeSlots, type UiNode } from '../../../entities/ui-node'
 import { applyStyleInput } from './mcpStyle'
 import { eventsFromInput, rulesFromInput } from './mcpLogic'
+import { checkBindings, checkRunActions, codeLogicPatch, needCode } from './mcpScriptLogic'
 import type { Store } from './mcpCommandUtils'
 import type { StyleInput } from '../../../../../shared/lib/inlineStyle'
 
@@ -21,6 +22,11 @@ export interface SubtreeSpec {
   /** `click`, `change`, `submit`, `mounted`: one action or a list. */
   events?: Record<string, unknown>
   rules?: unknown
+  /** Only in a project with code. */
+  vShow?: string
+  branch?: string
+  loop?: { item?: string; index?: string; key?: string }
+  script?: string
   /** A name for this element; the answer maps it to the element's id, so later calls can refer to it. */
   ref?: string
   children?: SubtreeSpec[]
@@ -53,7 +59,19 @@ export function buildSubtree(store: Store, root: SubtreeSpec): { node: UiNode; r
     if (spec.vIf) node.vIf = spec.vIf
     if (spec.vFor) node.vFor = spec.vFor
     const events = eventsFromInput(undefined, { ...(spec.click ? { click: spec.click } : {}), ...spec.events })
+    checkRunActions(store, events)
     if (events) node.events = events
+    checkBindings(store, { model: spec.model, vIf: spec.vIf, vFor: spec.vFor })
+    const { vShow, branch, script, loop } = spec
+    if (vShow || branch || script || loop) {
+      needCode(store)
+      const patch = codeLogicPatch(node, { vShow, branch, script, ...loop })
+      if (patch.vShow) node.vShow = patch.vShow
+      if (patch.branch) node.branch = patch.branch
+      if (patch.script) node.script = patch.script
+      const names = Object.fromEntries(Object.entries(patch.loop ?? {}).filter(([, value]) => value))
+      if (Object.keys(names).length) node.loop = names
+    }
     const rules = spec.rules === undefined ? [] : rulesFromInput(spec.rules)
     if (rules.length) node.rules = rules
 

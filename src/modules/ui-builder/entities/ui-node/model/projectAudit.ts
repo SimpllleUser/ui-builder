@@ -1,4 +1,6 @@
 import { actionProblem } from './actions'
+import { isScriptProject } from './script/logicMode'
+import { auditScripts } from './script/audit'
 import { behaviorOf } from './componentBehaviors'
 import { OUTLET_NODE_TYPE, TEXT_NODE_TYPE } from './constants'
 import { ActionType, IssueKind, IssueSeverity } from './enums'
@@ -67,6 +69,8 @@ export function auditProject(project: Project, prefabs: Prefab[] = []): Issue[] 
   const defined = new Set(variableNames(project))
   const used = new Set<string>()
   const routes = new Set(project.pages.map(page => page.path))
+  // With code, names and conditions are checked as JavaScript by `auditScripts`; the rest applies to both.
+  const isScript = isScriptProject(project)
 
   const report = (issue: Omit<Issue, 'nodeName'> & { node?: UiNode }) => {
     const { node, ...rest } = issue
@@ -89,9 +93,9 @@ export function auditProject(project: Project, prefabs: Prefab[] = []): Issue[] 
     const { node, pageId } = walked
     const here = node.type === TEXT_NODE_TYPE ? `The text “${node.name.slice(0, 30)}”` : `“${node.name}”`
 
-    for (const reference of variablesOfNode(node))
+    for (const reference of isScript ? [] : variablesOfNode(node))
       useVariable(reference.name, UNKNOWN_SEVERITY[reference.kind], walked, `${here}${USAGE_SUFFIX[reference.kind]}`)
-    if (node.vIf) {
+    if (!isScript && node.vIf) {
       const problem = conditionError(node.vIf)
       if (problem) {
         report({
@@ -147,6 +151,7 @@ export function auditProject(project: Project, prefabs: Prefab[] = []): Issue[] 
       })
     }
   }
+  if (isScript) return [...issues, ...auditScripts(project)]
   for (const [name, formula] of Object.entries(project.computed ?? {})) {
     const problem = formulaError(name, formula, project.computed)
     if (problem) {

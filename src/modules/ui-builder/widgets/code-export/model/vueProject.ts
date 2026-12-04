@@ -1,5 +1,8 @@
 import {
   exportLayout,
+  exportScriptProject,
+  isScriptProject,
+  unreadableScripts,
   exportPage,
   exportPrefab,
   exportStore,
@@ -55,6 +58,10 @@ const rootsOf = (project: Project, prefabs: Prefab[]) => [
 
 /** What to rename before the exported code can run, or null when nothing. */
 export function namingProblem(project: Project, prefabs: Prefab[]): string | null {
+  if (isScriptProject(project)) {
+    const broken = unreadableScripts(project, prefabs)
+    return broken.length ? `Fix the syntax of ${broken.join(', ')} before exporting.` : null
+  }
   const names = unusableVariableNames(rootsOf(project, prefabs), project.state, project)
   if (!names.length) return null
   const listed = names.map(name => `“${name}”`).join(', ')
@@ -89,12 +96,40 @@ function appComponent(project: Project): string {
   return script + template
 }
 
+/** The same application, for a project whose data and behaviour are code. */
+function buildScriptProject(sources: VueProjectSources, name: string): ExportedProject {
+  const { project, prefabs, vuetifyConfig, themeCss, tableCss } = sources
+  const { store, files: written, usesMessages } = exportScriptProject(project, prefabs)
+  const usesPinia = store !== null || usesMessages
+  const files: Record<string, string> = Object.fromEntries(written.map(file => [`src/${file.path}`, file.code]))
+  const routes = project.pages.map(page => ({
+    path: page.path,
+    file: written.find(file => file.id === page.id)!.path.replace('pages/', ''),
+  }))
+  const styles = [...(themeCss ? ['theme.css'] : []), 'tables.css']
+  if (themeCss) files['src/styles/theme.css'] = `${themeCss}\n`
+  files['src/styles/tables.css'] = tableCss
+  if (store) files['src/stores/project.js'] = store
+  files['src/plugins/vuetify.js'] = vuetifyConfig
+  files['src/router/index.js'] = routerSource(routes)
+  files['src/App.vue'] = usesMessages ? withMessages(appComponent(project)) : appComponent(project)
+  if (usesMessages) files['src/stores/messages.js'] = messagesStoreSource
+  for (const [source, { url }] of Object.entries(project.sources ?? {}))
+    Object.assign(files, mockFiles(url, project.state[source]))
+  files['src/main.js'] = mainSource(styles, usesPinia)
+  files['package.json'] = packageJson(name, themeCss, usesPinia)
+  files['README.md'] = readme(sources.name)
+  Object.assign(files, scaffoldFiles(sources.name))
+  return { name, files }
+}
+
 /** A whole Vue application of the project, ready for `npm install` and `npm run dev`. */
 export function buildVueProject(sources: VueProjectSources): ExportedProject {
   const { project, prefabs, vuetifyConfig, themeCss, tableCss } = sources
   const name = packageName(sources.name)
   const problem = namingProblem(project, prefabs)
   if (problem) throw new ExportBlockedError(problem)
+  if (isScriptProject(project)) return buildScriptProject(sources, name)
   const roots = rootsOf(project, prefabs)
   const store = exportStore(roots, project.state, project)
   const messages = showsMessages(roots)

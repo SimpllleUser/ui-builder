@@ -1,6 +1,9 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import {
+  convertToScriptProject,
   countPages,
+  parseProject,
+  serializeProject,
   emptyProjectDocument,
   SaveRejectedError,
   SaveState,
@@ -263,7 +266,11 @@ export function createProjectSession(sources: SessionSources) {
    */
   const open = (id: string) => switchTo(id, keepingChanges)
 
-  const createEmptyProject = (name: string) => repository.createProject({ name, document: emptyProjectDocument() })
+  const createEmptyProject = (name: string, withCode = false) => {
+    const empty = emptyProjectDocument()
+    const document = withCode ? serializeProject(convertToScriptProject(parseProject(empty))) : empty
+    return repository.createProject({ name, document })
+  }
   const announce = async (id: string) => {
     channel.post({ event: ProjectEvent.ListChanged, id })
     await refresh()
@@ -272,9 +279,9 @@ export function createProjectSession(sources: SessionSources) {
     createEmptyProject(uniqueProjectName(await repository.listProjects(), LEGACY_PROJECT_NAME))
 
   /** Creates an empty project and opens it. A name that cannot be used rejects. */
-  const create = async (name: string) => {
+  const create = async (name: string, withCode = false) => {
     if (!(await allSaved())) return false
-    const created = await createEmptyProject(name)
+    const created = await createEmptyProject(name, withCode)
     const opened = await open(created.id)
     await announce(created.id)
     return opened
@@ -289,6 +296,20 @@ export function createProjectSession(sources: SessionSources) {
     // A copy of the open project must include what was just changed.
     if (id === currentProjectId.value && !(await allSaved())) return false
     const copy = await repository.duplicateProject(id)
+    await announce(copy.id)
+    return true
+  }
+
+  /** A copy whose variables, formulas and conditions are written as code; the original stays as it is. */
+  const duplicateWithCode = async (id: string) => {
+    if (id === currentProjectId.value && !(await allSaved())) return false
+    const text = await repository.readDocument(id)
+    const source = (await repository.listProjects()).find(project => project.id === id)
+    if (!text || !source) throw new Error('The project could not be read.')
+    const copy = await repository.createProject({
+      name: uniqueProjectName(await repository.listProjects(), `${source.name} (code)`),
+      document: serializeProject(convertToScriptProject(parseProject(text))),
+    })
     await announce(copy.id)
     return true
   }
@@ -410,6 +431,7 @@ export function createProjectSession(sources: SessionSources) {
     create,
     rename,
     duplicate,
+    duplicateWithCode,
     remove,
     start,
   }

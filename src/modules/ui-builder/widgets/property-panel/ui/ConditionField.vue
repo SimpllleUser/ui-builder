@@ -4,6 +4,9 @@ import { refDebounced } from '@vueuse/core'
 import {
   conditionError,
   conditionVariables,
+  expressionScope,
+  isScriptProject,
+  namesAt,
   repeatScopeNames,
   StartingOutcome,
   startingOutcome,
@@ -15,6 +18,8 @@ import { OPEN_CONDITIONS_HELP } from '../../../../../shared/lib/conditionsHelp'
 import { useCheckedDrafts } from '../../../../../shared/lib/useCheckedDrafts'
 import { FUNCTION_SNIPPETS, insertAtCaret, variableSnippet, type ConditionSnippet } from '../model/conditionInsert'
 import { useEnsureVariable } from '../model/useEnsureVariable'
+import { syntaxProblemOfExpression } from '../../../../../shared/lib/js-analysis'
+import { CodeField } from '../../../../../shared/ui/code-editor'
 
 const FIELD = 'condition'
 /** A pause in typing after which an unfinished condition is pointed out; sooner would nag while the person is mid-word. */
@@ -26,11 +31,22 @@ const store = useUiTreeStore()
 const ensureVariable = useEnsureVariable(store)
 const openConditionsHelp = inject(OPEN_CONDITIONS_HELP, undefined)
 
+const isScript = computed(() => isScriptProject(store.project))
+/** In a project with code the condition is JavaScript, otherwise the editor's own expressions. */
+const problemOf = (value: string) => {
+  if (!isScript.value) return conditionError(value)
+  return value.trim() ? syntaxProblemOfExpression(value) : null
+}
+
+const scope = computed(() =>
+  isScript.value ? expressionScope(store.project, store.activePageId, props.node.id, { withOwnScript: false }) : null,
+)
+
 // A condition that cannot be read stays in the field with the reason; it would otherwise be ignored silently.
 const drafts = useCheckedDrafts(
-  (_field, value) => conditionError(value),
+  (_field, value) => problemOf(value),
   (_field, value) => {
-    conditionVariables(value).forEach(name => ensureVariable(name, NEW_VARIABLE_VALUE))
+    if (!isScript.value) conditionVariables(value).forEach(name => ensureVariable(name, NEW_VARIABLE_VALUE))
     store.updateNodeLogic(props.node.id, { vIf: value })
   },
 )
@@ -40,15 +56,18 @@ const typed = computed(() => drafts.shown(FIELD, props.node.vIf))
 const settled = refDebounced(typed, HINT_DELAY_MS)
 // The reason is also shown by the field itself once the person leaves it; this one is the early, gentler version.
 const unfinishedReason = computed(() =>
-  drafts.errorOf(FIELD).length || !conditionError(typed.value) ? null : conditionError(settled.value),
+  drafts.errorOf(FIELD).length || !problemOf(typed.value) ? null : problemOf(settled.value),
 )
-const outcome = computed(() => startingOutcome(typed.value, store.startingState))
+// Starting values of code are only known once it runs.
+const outcome = computed(() => (isScript.value ? null : startingOutcome(typed.value, store.startingState)))
 
 const snippets = computed<ConditionSnippet[]>(() => [
   ...repeatScopeNames(props.node, store.findParentAndIndex).map(name =>
     variableSnippet(name, 'Exists inside this repeat or table cell'),
   ),
-  ...variableNames(store.project).map(name => variableSnippet(name, 'Project variable')),
+  ...(isScript.value ? namesAt(store.project, props.node.id) : variableNames(store.project)).map(name =>
+    variableSnippet(name, 'Project variable'),
+  ),
 ])
 
 const field = ref<{ $el: HTMLElement } | null>(null)
@@ -65,19 +84,15 @@ const insert = async (snippet: ConditionSnippet) => {
 </script>
 
 <template>
-  <VTextField
+  <CodeField
     ref="field"
     :model-value="typed"
+    :scope="scope"
     :error-messages="drafts.errorOf(FIELD)"
     label="Condition"
     placeholder='isOpen, !loading, step >= 2 and role == "admin"'
-    variant="outlined"
-    density="compact"
-    hide-details="auto"
-    spellcheck="false"
     @update:model-value="value => drafts.edit(FIELD, value)"
-    @blur="drafts.commit(FIELD)"
-    @keydown.enter="drafts.commit(FIELD)"
+    @commit="drafts.commit(FIELD)"
   >
     <template v-if="openConditionsHelp" #append-inner>
       <VBtn
@@ -89,7 +104,7 @@ const insert = async (snippet: ConditionSnippet) => {
         @click="openConditionsHelp"
       />
     </template>
-  </VTextField>
+  </CodeField>
 
   <p v-if="unfinishedReason" class="condition-note text-caption text-warning" role="status">
     <VIcon icon="mdi-pencil-outline" size="14" aria-hidden="true" />

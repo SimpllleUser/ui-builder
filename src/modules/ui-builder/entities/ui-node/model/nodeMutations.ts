@@ -1,6 +1,7 @@
 import type { StepDirection } from './enums'
 import { TEXT_NODE_TYPE } from './constants'
-import type { UiNode, UiNodeEvents, ValidationRule } from './types'
+import type { BranchKind } from './enums'
+import type { UiNode, UiNodeEvents, ValidationRule, LoopNames } from './types'
 import type { NodeLocation } from './treeUtils'
 
 export interface NodeMutationContext {
@@ -110,6 +111,11 @@ export interface NodeLogicPatch {
   vFor?: string
   events?: UiNodeEvents
   rules?: ValidationRule[]
+  vShow?: string
+  /** `null` takes the element out of the chain. */
+  branch?: BranchKind | null
+  loop?: LoopNames
+  script?: string
 }
 
 /** Sets bindings, events and rules. An empty value removes that setting. `events` replaces all events. */
@@ -118,7 +124,18 @@ export function updateNodeLogic(context: NodeMutationContext, id: string, patch:
   if (!node) return false
 
   context.commit()
-  for (const key of ['model', 'vIf', 'vFor'] as const) {
+  if ('branch' in patch) {
+    if (patch.branch) node.branch = patch.branch
+    else delete node.branch
+  }
+  if ('loop' in patch) {
+    const names = Object.entries(patch.loop ?? {}).flatMap(([name, value]) =>
+      value?.trim() ? [[name, value.trim()]] : [],
+    )
+    if (names.length) node.loop = Object.fromEntries(names)
+    else delete node.loop
+  }
+  for (const key of ['model', 'vIf', 'vFor', 'vShow', 'script'] as const) {
     if (!(key in patch)) continue
     const value = patch[key]?.trim()
     if (value) node[key] = value

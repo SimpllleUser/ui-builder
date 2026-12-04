@@ -174,6 +174,16 @@ export function removeLayout(context: ProjectMutationContext) {
   })
 }
 
+/** The global script, or the script of one page. An empty text removes it. */
+export function setScript(context: ProjectMutationContext, pageId: string | null, script: string): boolean {
+  const owner = pageId ? context.project.pages.find(page => page.id === pageId) : context.project
+  if (!owner || (owner.script ?? '') === script) return false
+  context.commit()
+  if (script.trim()) owner.script = script
+  else delete owner.script
+  return true
+}
+
 export function setStateVariable(context: ProjectMutationContext, name: string, value: unknown): boolean {
   if (Object.hasOwn(context.project.computed ?? {}, name)) {
     context.setNotice(`“${name}” is computed: change its expression instead.`)

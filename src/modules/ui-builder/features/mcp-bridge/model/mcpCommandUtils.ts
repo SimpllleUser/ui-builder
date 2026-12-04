@@ -15,6 +15,10 @@ export const summarize = (node: UiNode): unknown => ({
   ...(node.vIf ? { vIf: node.vIf } : {}),
   ...(node.vFor ? { vFor: node.vFor } : {}),
   ...(node.events ? { events: node.events } : {}),
+  ...(node.vShow ? { vShow: node.vShow } : {}),
+  ...(node.branch ? { branch: node.branch } : {}),
+  ...(node.loop ? { loop: node.loop } : {}),
+  ...(node.script ? { script: node.script } : {}),
   ...(node.rules ? { rules: node.rules } : {}),
   // The stamp is the editor's own bookkeeping.
   ...(node.instance ? { instance: { prefabId: node.instance.prefabId, values: node.instance.values } } : {}),

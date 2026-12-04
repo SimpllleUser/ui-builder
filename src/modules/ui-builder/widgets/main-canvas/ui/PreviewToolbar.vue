@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { explainHiddenElements, useUiTreeStore, valueToText } from '../../../entities/ui-node'
+import { explainHiddenElements, isScriptProject, useUiTreeStore, valueToText } from '../../../entities/ui-node'
 import { PREVIEW_DEVICES } from '../model/previewDevices'
 
 const ZOOM_ITEMS = [50, 75, 100, 125].map(percent => ({ title: `${percent}%`, value: percent }))
@@ -9,11 +9,22 @@ const ZOOM_ITEMS = [50, 75, 100, 125].map(percent => ({ title: `${percent}%`, va
 const viewport = defineModel<number>('viewport', { required: true })
 const zoom = defineModel<number>('zoom', { required: true })
 const store = useUiTreeStore()
+const isScript = computed(() => isScriptProject(store.project))
 const variables = computed(() =>
-  Object.entries(store.runtimeState).map(([name, value]) => ({ name, value: valueToText(value) })),
+  isScript.value
+    ? store.scriptVariables
+    : Object.entries(store.runtimeState).map(([name, value]) => ({ name, value: valueToText(value) })),
 )
+/** With code, pointing at a variable outlines the elements that show it. */
+const pointAt = (name: string | null) => {
+  if (!isScript.value) return
+  store.markScript(name ? { variable: { name } } : null)
+}
 // Why something is missing from the page: the elements a condition keeps out of sight right now.
-const hiddenElements = computed(() => explainHiddenElements(store.describePreview().hidden, store.runtimeState))
+// With code the conditions are worked out away from here, so there is nothing to explain them with yet.
+const hiddenElements = computed(() =>
+  isScript.value ? [] : explainHiddenElements(store.describePreview().hidden, store.runtimeState),
+)
 const pageItems = computed(() => store.pages.map(page => ({ title: page.name, subtitle: page.path, value: page.id })))
 </script>
 
@@ -77,10 +88,19 @@ const pageItems = computed(() => store.pages.map(page => ({ title: page.name, su
     </template>
     <VCard min-width="240" class="pa-3">
       <div class="text-overline mb-1">Current values</div>
+      <div v-if="isScript" class="text-caption text-medium-emphasis mb-2">Point at one to see where it is shown.</div>
       <dl class="variable-list">
         <template v-for="variable in variables" :key="variable.name">
-          <dt>{{ variable.name }}</dt>
-          <dd>{{ variable.value }}</dd>
+          <dt
+            :tabindex="isScript ? 0 : undefined"
+            @mouseenter="pointAt(variable.name)"
+            @focus="pointAt(variable.name)"
+            @mouseleave="pointAt(null)"
+            @blur="pointAt(null)"
+          >
+            {{ variable.name }}
+          </dt>
+          <dd @mouseenter="pointAt(variable.name)" @mouseleave="pointAt(null)">{{ variable.value }}</dd>
         </template>
       </dl>
     </VCard>

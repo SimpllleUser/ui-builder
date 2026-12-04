@@ -192,6 +192,14 @@ test('a created project is opened, and a copy includes the latest change', async
   assert.equal(await elements(copy.id), 1)
 })
 
+test('a project can be created as one with code', async () => {
+  await session.start()
+  assert.equal(await session.create('Coded', true), true)
+  assert.equal(store.project.logic, 'script')
+  assert.equal(await session.create('Plain'), true)
+  assert.equal(store.project.logic, undefined)
+})
+
 test('deleting the open project opens another, and deleting the last one leaves an empty one', async () => {
   await session.start()
   await session.create('Shop')
