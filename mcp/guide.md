@@ -37,6 +37,15 @@ Work in this order: `get_document` → build → **look** (`preview_screenshot`)
 - **Data:** give a list its sample rows with `set_state`, then `set_data_source` to make Preview load them from a mock endpoint, with an optional loading variable.
 - `{{ rows }}` alone keeps an array, so a table bound to a variable gets its rows.
 
+## Projects with code
+- `create_project { "name": "…", "code": true }` makes a project whose logic is JavaScript with Vue instead of variables, formulas and lists of actions. `get_document` then has `logic: "script"`, `script` (global) and `pageScript`.
+- **`set_script`** writes code: no `page`/`id` = shared by every page (like a store); `page` = that page; `id` = that element and what is inside it (one copy of it per repeat). Declare with `const count = ref(0)`, `computed`, `reactive`, functions. `router.push('/path')` and `showMessage('…')` work. No imports needed, no top-level `await` (put it in an `async` function).
+- `{{ }}`, `vIf`, `vFor` and `model` are JavaScript expressions on those names: `{{ items.length }}`, `vIf: "count > 0 && !loading"`, `vFor: "visibleTodos"`, `model: "form.email"`.
+- **`set_logic`**: `vShow`, `branch` (`else-if` with its `vIf`, or `else`, right after an element with `vIf`), and `item` / `index` / `key` of a repeat.
+- Events: `{ "type": "run", "code": "add(item)" }`. In `change` the new value is `value`; a table row click gives `item`.
+- `set_computed` is refused: use `computed`. `set_state` only holds the sample data a `set_data_source` endpoint answers with; read it in code with `fetch('/api/…')`.
+- After changing code run `check_project`, then `preview_start`. `preview_state` also reports errors of the code with their script and line.
+
 ## Tables
 - Use `get_table`, then `add_table_column`, `add_table_row` and so on. Content of one cell goes in the slot `item.<column key>`.
 

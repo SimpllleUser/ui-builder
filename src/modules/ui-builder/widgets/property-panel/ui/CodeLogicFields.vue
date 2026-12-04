@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { BranchKind, loopNames, ScriptLevel, useUiTreeStore, type UiNode } from '../../../entities/ui-node'
+import {
+  BranchKind,
+  expressionScope,
+  loopNames,
+  ScriptLevel,
+  useUiTreeStore,
+  type UiNode,
+} from '../../../entities/ui-node'
+import { CodeField } from '../../../../../shared/ui/code-editor'
 import { ScriptButton } from '../../../features/edit-script'
 import { syntaxProblemOfExpression } from '../../../../../shared/lib/js-analysis'
 import { useCheckedDrafts } from '../../../../../shared/lib/useCheckedDrafts'
@@ -37,6 +45,8 @@ const drafts = useCheckedDrafts(
 )
 watch(() => props.node.id, drafts.reset)
 
+/** `v-show` and the key are evaluated on the element, so they see its own names too. */
+const scope = computed(() => expressionScope(store.project, store.activePageId, props.node.id, { withOwnScript: true }))
 const names = computed(() => loopNames(props.node))
 const loopFields = computed(() => [
   { field: Field.Item, label: 'Name of one item', value: props.node.loop?.item, placeholder: names.value.item },
@@ -56,34 +66,26 @@ const loopFields = computed(() => [
       hide-details
       @update:model-value="setBranch"
     />
-    <VTextField
+    <CodeField
       :model-value="drafts.shown(Field.VShow, node.vShow)"
+      :scope="scope"
       :error-messages="drafts.errorOf(Field.VShow)"
       label="Visible when (v-show)"
-      variant="outlined"
-      density="compact"
-      hide-details="auto"
-      spellcheck="false"
       @update:model-value="value => drafts.edit(Field.VShow, value)"
-      @blur="drafts.commit(Field.VShow)"
-      @keydown.enter="drafts.commit(Field.VShow)"
+      @commit="drafts.commit(Field.VShow)"
     />
     <template v-if="node.vFor">
-      <VTextField
+      <CodeField
         v-for="item in loopFields"
         :key="item.field"
         :model-value="drafts.shown(item.field, item.value)"
+        :scope="item.field === Field.Key ? scope : null"
         :error-messages="drafts.errorOf(item.field)"
         :label="item.label"
         :placeholder="item.placeholder"
         persistent-placeholder
-        variant="outlined"
-        density="compact"
-        hide-details="auto"
-        spellcheck="false"
         @update:model-value="value => drafts.edit(item.field, value)"
-        @blur="drafts.commit(item.field)"
-        @keydown.enter="drafts.commit(item.field)"
+        @commit="drafts.commit(item.field)"
       />
     </template>
     <ScriptButton :level="ScriptLevel.Element" />

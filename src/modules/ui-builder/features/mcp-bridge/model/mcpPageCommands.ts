@@ -1,5 +1,6 @@
-import { DEFAULT_DELAY_MS, hasValidation, StepDirection } from '../../../entities/ui-node'
+import { DEFAULT_DELAY_MS, hasValidation, isScriptProject, StepDirection } from '../../../entities/ui-node'
 import { eventsFromInput, rulesFromInput } from './mcpLogic'
+import { checkBindings, checkRunActions } from './mcpScriptLogic'
 import { need, needEditable, ok, summarize, type McpCommand, type Store } from './mcpCommandUtils'
 
 export const pageSummary = (store: Store) =>
@@ -65,12 +66,15 @@ export const MCP_PAGE_COMMANDS: Record<string, McpCommand> = {
     const node = needEditable(store, a.id)
     const patch: Record<string, string> = {}
     for (const key of ['model', 'vIf', 'vFor']) if (a[key] !== undefined) patch[key] = a[key] ?? ''
+    checkBindings(store, patch)
     store.updateNodeLogic(node.id, patch)
     return summarize(node)
   },
   set_event(store, a) {
     const node = needEditable(store, a.id)
-    store.updateNodeLogic(node.id, { events: eventsFromInput(node.events, a) })
+    const events = eventsFromInput(node.events, a)
+    checkRunActions(store, events)
+    store.updateNodeLogic(node.id, { events })
     return summarize(node)
   },
   set_rules(store, a) {
@@ -80,6 +84,8 @@ export const MCP_PAGE_COMMANDS: Record<string, McpCommand> = {
     return summarize(node)
   },
   set_computed(store, a) {
+    if (isScriptProject(store.project))
+      throw new Error('This project uses code: declare `const name = computed(() => …)` with set_script.')
     ok(store.setComputed(String(a.name), a.expression ?? null), store.notice || 'Invalid computed variable')
     return { computed: store.project.computed ?? {} }
   },

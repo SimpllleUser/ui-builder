@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import {
   actionLabel,
   ActionType,
   createAction,
+  expressionScope,
   isActionType,
   isComputed,
   isScriptProject,
@@ -14,14 +15,19 @@ import {
   type UiAction,
 } from '../../../entities/ui-node'
 import VariableField from './VariableField.vue'
-import { inputValue } from '../../../../../shared/lib/dom'
 import { useEnsureVariable } from '../model/useEnsureVariable'
+import { CodeField } from '../../../../../shared/ui/code-editor'
+import { syntaxProblemOfScript } from '../../../../../shared/lib/js-analysis'
+import { useCheckedDrafts } from '../../../../../shared/lib/useCheckedDrafts'
 
 /** One action of an event: what to do and with what. */
 const props = defineProps<{
   action?: UiAction
   /** The row or the new value can be used, which the labels say. */
   valueHint?: string
+  /** The element the event is on, and the names the event hands to code. */
+  nodeId: string
+  handed: string[]
 }>()
 const emit = defineEmits<{ change: [action: UiAction | undefined] }>()
 const store = useUiTreeStore()
@@ -68,7 +74,18 @@ const changeType = (type: unknown) => {
 const setPath = (to: string) => props.action?.type === ActionType.Navigate && emit('change', { ...props.action, to })
 const setMessage = (message: string) =>
   props.action?.type === ActionType.Notify && emit('change', { ...props.action, message })
-const setCode = (code: string) => props.action?.type === ActionType.Run && emit('change', { ...props.action, code })
+const CODE_FIELD = 'code'
+// Code that cannot be read stays in the field with the reason instead of breaking the event.
+const codeDrafts = useCheckedDrafts(
+  (_field, code) => (code ? syntaxProblemOfScript(code, true) : null),
+  (_field, code) => props.action?.type === ActionType.Run && emit('change', { ...props.action, code }),
+)
+watch(() => props.nodeId, codeDrafts.reset)
+const codeScope = computed(() =>
+  isScriptProject(store.project)
+    ? expressionScope(store.project, store.activePageId, props.nodeId, { withOwnScript: true, handed: props.handed })
+    : null,
+)
 const setValue = (value: string) =>
   props.action && 'value' in props.action && emit('change', { ...props.action, value })
 const setKey = (key: string) => {
@@ -89,15 +106,14 @@ const setKey = (key: string) => {
     class="mb-3"
     @update:model-value="changeType"
   />
-  <VTextField
+  <CodeField
     v-if="action?.type === ActionType.Run"
-    :model-value="action.code"
+    :model-value="codeDrafts.shown(CODE_FIELD, action.code)"
+    :scope="codeScope"
+    :error-messages="codeDrafts.errorOf(CODE_FIELD)"
     label="Code, such as add(item)"
-    variant="outlined"
-    density="compact"
-    hide-details="auto"
-    spellcheck="false"
-    @change="(event: Event) => setCode(inputValue(event))"
+    @update:model-value="value => codeDrafts.edit(CODE_FIELD, value)"
+    @commit="codeDrafts.commit(CODE_FIELD)"
   />
   <VCombobox
     v-if="action?.type === ActionType.Navigate"

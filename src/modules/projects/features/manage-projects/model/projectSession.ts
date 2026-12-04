@@ -266,7 +266,11 @@ export function createProjectSession(sources: SessionSources) {
    */
   const open = (id: string) => switchTo(id, keepingChanges)
 
-  const createEmptyProject = (name: string) => repository.createProject({ name, document: emptyProjectDocument() })
+  const createEmptyProject = (name: string, withCode = false) => {
+    const empty = emptyProjectDocument()
+    const document = withCode ? serializeProject(convertToScriptProject(parseProject(empty))) : empty
+    return repository.createProject({ name, document })
+  }
   const announce = async (id: string) => {
     channel.post({ event: ProjectEvent.ListChanged, id })
     await refresh()
@@ -275,9 +279,9 @@ export function createProjectSession(sources: SessionSources) {
     createEmptyProject(uniqueProjectName(await repository.listProjects(), LEGACY_PROJECT_NAME))
 
   /** Creates an empty project and opens it. A name that cannot be used rejects. */
-  const create = async (name: string) => {
+  const create = async (name: string, withCode = false) => {
     if (!(await allSaved())) return false
-    const created = await createEmptyProject(name)
+    const created = await createEmptyProject(name, withCode)
     const opened = await open(created.id)
     await announce(created.id)
     return opened

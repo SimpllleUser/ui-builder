@@ -2,12 +2,14 @@
 import { computed } from 'vue'
 import {
   actionsOf,
+  ClickEvent,
+  clickEventOf,
+  EventName,
   createAction,
   ActionType,
   MAX_ACTIONS_PER_EVENT,
   useUiTreeStore,
   withActions,
-  type EventName,
   type UiAction,
   type UiNode,
 } from '../../../entities/ui-node'
@@ -18,6 +20,12 @@ const props = defineProps<{ node: UiNode; event: EventName; valueHint?: string }
 const store = useUiTreeStore()
 
 const actions = computed(() => actionsOf(props.node.events, props.event))
+/** The names the event gives to its code. */
+const handed = computed(() => {
+  if (props.event === EventName.Change) return ['value']
+  const isRow = props.event === EventName.Click && clickEventOf(props.node.type) === ClickEvent.Row
+  return isRow ? ['item'] : []
+})
 // An event with nothing yet still shows one empty step to choose from.
 const steps = computed<Array<UiAction | undefined>>(() => (actions.value.length ? actions.value : [undefined]))
 
@@ -59,7 +67,13 @@ const moveUp = (index: number) => {
         @click="change(index, undefined)"
       />
     </div>
-    <ActionFields :action="action" :value-hint="valueHint" @change="next => change(index, next)" />
+    <ActionFields
+      :action="action"
+      :value-hint="valueHint"
+      :node-id="node.id"
+      :handed="handed"
+      @change="next => change(index, next)"
+    />
   </div>
   <VBtn
     v-if="actions.length && actions.length < MAX_ACTIONS_PER_EVENT"

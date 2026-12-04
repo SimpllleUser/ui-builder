@@ -41,6 +41,8 @@ type __Item<T> = T extends import('vue').Ref<infer V>
       ? number
       : any
 declare function __each<T>(source: T): __Item<T>
+// What a template sees of the names around it: refs unwrapped.
+declare function __template<T>(names: T): import('vue').ShallowUnwrapRef<T>
 `
 
 export const MODULES: Record<string, string> = {

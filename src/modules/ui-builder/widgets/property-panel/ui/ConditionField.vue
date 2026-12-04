@@ -4,6 +4,7 @@ import { refDebounced } from '@vueuse/core'
 import {
   conditionError,
   conditionVariables,
+  expressionScope,
   isScriptProject,
   namesAt,
   repeatScopeNames,
@@ -18,6 +19,7 @@ import { useCheckedDrafts } from '../../../../../shared/lib/useCheckedDrafts'
 import { FUNCTION_SNIPPETS, insertAtCaret, variableSnippet, type ConditionSnippet } from '../model/conditionInsert'
 import { useEnsureVariable } from '../model/useEnsureVariable'
 import { syntaxProblemOfExpression } from '../../../../../shared/lib/js-analysis'
+import { CodeField } from '../../../../../shared/ui/code-editor'
 
 const FIELD = 'condition'
 /** A pause in typing after which an unfinished condition is pointed out; sooner would nag while the person is mid-word. */
@@ -35,6 +37,10 @@ const problemOf = (value: string) => {
   if (!isScript.value) return conditionError(value)
   return value.trim() ? syntaxProblemOfExpression(value) : null
 }
+
+const scope = computed(() =>
+  isScript.value ? expressionScope(store.project, store.activePageId, props.node.id, { withOwnScript: false }) : null,
+)
 
 // A condition that cannot be read stays in the field with the reason; it would otherwise be ignored silently.
 const drafts = useCheckedDrafts(
@@ -78,19 +84,15 @@ const insert = async (snippet: ConditionSnippet) => {
 </script>
 
 <template>
-  <VTextField
+  <CodeField
     ref="field"
     :model-value="typed"
+    :scope="scope"
     :error-messages="drafts.errorOf(FIELD)"
     label="Condition"
     placeholder='isOpen, !loading, step >= 2 and role == "admin"'
-    variant="outlined"
-    density="compact"
-    hide-details="auto"
-    spellcheck="false"
     @update:model-value="value => drafts.edit(FIELD, value)"
-    @blur="drafts.commit(FIELD)"
-    @keydown.enter="drafts.commit(FIELD)"
+    @commit="drafts.commit(FIELD)"
   >
     <template v-if="openConditionsHelp" #append-inner>
       <VBtn
@@ -102,7 +104,7 @@ const insert = async (snippet: ConditionSnippet) => {
         @click="openConditionsHelp"
       />
     </template>
-  </VTextField>
+  </CodeField>
 
   <p v-if="unfinishedReason" class="condition-note text-caption text-warning" role="status">
     <VIcon icon="mdi-pencil-outline" size="14" aria-hidden="true" />

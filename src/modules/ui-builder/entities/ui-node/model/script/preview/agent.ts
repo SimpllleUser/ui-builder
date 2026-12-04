@@ -28,7 +28,9 @@ export function createScriptAgent({ project, activePage, isPreviewMode, preview 
     const page = project.value.pages.find(item => item.id === preview.pageId.value) ?? activePage.value
     return {
       ...snapshotOf(preview.tree.value, preview.elements.value, page, preview.state.value, preview.message.value?.text),
-      problems: preview.problems.value.map(problem => problem.message),
+      problems: preview.problems.value.map(({ script, line, message }) =>
+        line ? `${script} line ${line}: ${message}` : message,
+      ),
     }
   }
 

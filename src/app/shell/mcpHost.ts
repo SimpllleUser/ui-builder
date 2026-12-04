@@ -20,7 +20,7 @@ export function createMcpHost(session: ProjectSession, lastNotice: () => string,
       await session.refresh()
       return session.projects.value.map(({ id, name }) => ({ id, name }))
     },
-    create: async name => opened(await session.create(name)),
+    create: async (name, withCode) => opened(await session.create(name, withCode)),
     open: async id => opened(await session.open(id)),
     rename: (id, name) => session.rename(id, name),
   }
