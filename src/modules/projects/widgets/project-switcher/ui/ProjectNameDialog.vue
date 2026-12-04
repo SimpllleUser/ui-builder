@@ -7,6 +7,8 @@ const props = defineProps<{
   action: string
   projects: ProjectMeta[]
   initialName?: string
+  /** A line of explanation under the field. */
+  hint?: string
   /** The project being renamed: its own name is not "taken". */
   ownId?: string
 }>()
@@ -31,6 +33,8 @@ const submit = () => {
           <VTextField
             v-model="name"
             :error-messages="shownProblem"
+            :hint="hint"
+            :persistent-hint="!!hint"
             label="Project name"
             variant="outlined"
             density="compact"

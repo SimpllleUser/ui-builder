@@ -7,6 +7,7 @@ import {
   eventsFor,
   hasValidation,
   isScriptProject,
+  ScriptLevel,
   useUiTreeStore,
   withActions,
   actionsOf,
@@ -14,6 +15,7 @@ import {
 } from '../../../entities/ui-node'
 import { BehaviorKind, EVENT_OF_KIND } from '../model/behaviorKinds'
 import { computed, ref, watch } from 'vue'
+import { ScriptButton } from '../../../features/edit-script'
 import EmptyState from '../../../../../shared/ui/EmptyState.vue'
 import ActionChain from './ActionChain.vue'
 import CodeLogicFields from './CodeLogicFields.vue'
@@ -116,9 +118,11 @@ const valueHint = (kind: BehaviorKind) => {
 
 <template>
   <section class="behavior" aria-label="Behavior">
-    <div class="d-flex align-center mt-6 mb-2">
+    <div class="d-flex align-center flex-wrap ga-2 mt-6 mb-2">
       <div class="text-overline text-primary font-weight-bold" title="Behavior runs in Preview">Behavior</div>
       <VSpacer />
+      <!-- Where an element's own code is written: first, so it is found without scrolling. -->
+      <ScriptButton v-if="isScript" :level="ScriptLevel.Element" />
       <VMenu v-if="available.length" location="bottom end">
         <template #activator="{ props: menu }">
           <VBtn v-bind="menu" size="small" variant="tonal" color="primary" prepend-icon="mdi-plus">Add</VBtn>

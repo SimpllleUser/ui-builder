@@ -74,9 +74,24 @@ export async function startRun(server, { globalScript = '', pages, carried }) {
   const { code } = buildProgram({ globalScript, pages, layout: null })
   await send({ type: HostMessage.Start, code, pageId: pages[0].id, sources: {}, carried })
   const view = () => received.findLast(item => item.type === WorkerMessage.Render)
+  const names = new Map()
+  const collect = element => {
+    names.set(element.id, element.name)
+    ;[...element.children, ...Object.values(element.slots ?? {}).flat()].forEach(collect)
+  }
+  pages.forEach(item => collect(item.root))
+  function* walk(element) {
+    yield element
+    for (const child of [...element.children, ...Object.values(element.slots ?? {}).flat()]) yield* walk(child)
+  }
   return {
     view,
     drawn: id => find(view().tree, id),
+    /** Every drawn element with this name, found through the project's elements. */
+    drawnByName: name => [...walk(view().tree)].filter(item => names.get(item.id) === name),
+    async clickKey(key) {
+      await send({ type: HostMessage.Event, key, event: 'click' })
+    },
     async click(id, copy = 0) {
       await send({ type: HostMessage.Event, key: find(view().tree, id)[copy].key, event: 'click' })
     },

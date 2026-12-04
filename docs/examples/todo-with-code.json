@@ -1,0 +1,429 @@
+{
+  "version": 2,
+  "logic": "script",
+  "pages": [
+    {
+      "id": "page_mx92dplb_gkxx6f8",
+      "name": "Home",
+      "path": "/",
+      "root": {
+        "id": "root-canvas",
+        "type": "VCard",
+        "name": "Home",
+        "props": {
+          "variant": "flat",
+          "color": "transparent"
+        },
+        "classes": ["w-100", "pa-4"],
+        "children": [
+          {
+            "id": "ui_mx92dpn2_hiw88sc",
+            "type": "VCard",
+            "name": "Todo app",
+            "props": {
+              "style": {
+                "display": "flex !important",
+                "flexDirection": "column !important",
+                "gap": "12px !important",
+                "padding": "24px !important",
+                "maxWidth": "560px !important",
+                "margin": "0 auto !important"
+              }
+            },
+            "classes": [],
+            "slots": {},
+            "children": [
+              {
+                "id": "ui_mx92dpn3_ugxw0t9",
+                "type": "TEXT",
+                "name": "Todos",
+                "props": {
+                  "style": {
+                    "fontSize": "28px !important",
+                    "fontWeight": "700 !important"
+                  }
+                },
+                "classes": [],
+                "slots": {},
+                "children": []
+              },
+              {
+                "id": "ui_mx92dpn3_4mrxowk",
+                "type": "TEXT",
+                "name": "{{ remaining }} left",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": []
+              },
+              {
+                "id": "ui_mx92dpn3_bjmbpf7",
+                "type": "TEXT",
+                "name": "All done!",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": [],
+                "vIf": "remaining === 0"
+              },
+              {
+                "id": "ui_mx92dpn3_hvu6fy2",
+                "type": "TEXT",
+                "name": "Almost there: one more.",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": [],
+                "vIf": "remaining === 1",
+                "branch": "else-if"
+              },
+              {
+                "id": "ui_mx92dpn3_9nf0a2n",
+                "type": "TEXT",
+                "name": "Keep going.",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": [],
+                "branch": "else"
+              },
+              {
+                "id": "ui_mx92dpn3_drimpet",
+                "type": "VTextField",
+                "name": "New todo",
+                "props": {
+                  "label": "What needs doing?",
+                  "variant": "outlined"
+                },
+                "classes": [],
+                "slots": {},
+                "children": [],
+                "model": "draft"
+              },
+              {
+                "id": "ui_mx92dpn4_viikrzj",
+                "type": "VBtn",
+                "name": "Add",
+                "props": {
+                  "color": "primary"
+                },
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpn4_viikrzj_text",
+                    "type": "TEXT",
+                    "name": "Add",
+                    "props": {},
+                    "classes": [],
+                    "children": [],
+                    "slots": {}
+                  }
+                ],
+                "events": {
+                  "click": {
+                    "type": "run",
+                    "code": "submit()"
+                  }
+                }
+              },
+              {
+                "id": "ui_mx92dpn4_9r0z2x5",
+                "type": "VBtn",
+                "name": "Filter",
+                "props": {
+                  "variant": "text"
+                },
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpn4_9r0z2x5_text",
+                    "type": "TEXT",
+                    "name": "{{ onlyOpen ? \"Show all\" : \"Show only open\" }}",
+                    "props": {},
+                    "classes": [],
+                    "children": [],
+                    "slots": {}
+                  }
+                ],
+                "events": {
+                  "click": {
+                    "type": "run",
+                    "code": "onlyOpen = !onlyOpen"
+                  }
+                }
+              },
+              {
+                "id": "ui_mx92dpn4_qwu4njt",
+                "type": "VCard",
+                "name": "Todo row",
+                "props": {
+                  "variant": "outlined",
+                  "style": {
+                    "display": "flex !important",
+                    "alignItems": "center !important",
+                    "gap": "8px !important",
+                    "padding": "8px !important"
+                  }
+                },
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpn4_ln6kbn5",
+                    "type": "TEXT",
+                    "name": "{{ todo.done ? \"✓\" : \"○\" }} {{ todo.title }}",
+                    "props": {},
+                    "classes": [],
+                    "slots": {},
+                    "children": []
+                  },
+                  {
+                    "id": "ui_mx92dpn4_8v4f72j",
+                    "type": "VBtn",
+                    "name": "Toggle",
+                    "props": {
+                      "size": "small"
+                    },
+                    "classes": [],
+                    "slots": {},
+                    "children": [
+                      {
+                        "id": "ui_mx92dpn4_8v4f72j_text",
+                        "type": "TEXT",
+                        "name": "Done",
+                        "props": {},
+                        "classes": [],
+                        "children": [],
+                        "slots": {}
+                      }
+                    ],
+                    "events": {
+                      "click": {
+                        "type": "run",
+                        "code": "toggle(todo)"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ui_mx92dpn4_stjh8g7",
+                    "type": "VBtn",
+                    "name": "Rename",
+                    "props": {
+                      "size": "small",
+                      "variant": "text"
+                    },
+                    "classes": [],
+                    "slots": {},
+                    "children": [
+                      {
+                        "id": "ui_mx92dpn4_stjh8g7_text",
+                        "type": "TEXT",
+                        "name": "Rename",
+                        "props": {},
+                        "classes": [],
+                        "children": [],
+                        "slots": {}
+                      }
+                    ],
+                    "events": {
+                      "click": {
+                        "type": "run",
+                        "code": "editing = !editing"
+                      }
+                    }
+                  },
+                  {
+                    "id": "ui_mx92dpn4_f9kt7ob",
+                    "type": "VTextField",
+                    "name": "Rename field",
+                    "props": {
+                      "density": "compact",
+                      "variant": "outlined",
+                      "hide-details": true
+                    },
+                    "classes": [],
+                    "slots": {},
+                    "children": [],
+                    "model": "todo.title",
+                    "vShow": "editing"
+                  }
+                ],
+                "vFor": "visible",
+                "script": "// ELEMENT CODE: each row of the repeat has its own copy of this.\nconst editing = ref(false)",
+                "loop": {
+                  "item": "todo",
+                  "key": "todo.id"
+                }
+              },
+              {
+                "id": "ui_mx92dpn4_s6wyq1o",
+                "type": "VBtn",
+                "name": "Clear done",
+                "props": {
+                  "variant": "tonal"
+                },
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpn4_s6wyq1o_text",
+                    "type": "TEXT",
+                    "name": "Clear done",
+                    "props": {},
+                    "classes": [],
+                    "children": [],
+                    "slots": {}
+                  }
+                ],
+                "events": {
+                  "click": {
+                    "type": "run",
+                    "code": "clearDone()\nshowMessage('Cleared')"
+                  }
+                }
+              },
+              {
+                "id": "ui_mx92dpn4_11jr3rn",
+                "type": "VBtn",
+                "name": "About",
+                "props": {
+                  "variant": "text"
+                },
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpn4_11jr3rn_text",
+                    "type": "TEXT",
+                    "name": "About",
+                    "props": {},
+                    "classes": [],
+                    "children": [],
+                    "slots": {}
+                  }
+                ],
+                "events": {
+                  "click": {
+                    "type": "run",
+                    "code": "router.push('/about')"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "slots": {}
+      },
+      "script": "// PAGE CODE: only this page sees these names (and the global ones).\nconst draft = ref('')\nconst onlyOpen = ref(false)\nconst visible = computed(() => todos.value.filter(todo => !onlyOpen.value || !todo.done))\n\nfunction submit() {\n  add(draft.value)\n  draft.value = ''\n}"
+    },
+    {
+      "id": "page_mx92dpoq_d4su6m3",
+      "name": "About",
+      "path": "/about",
+      "root": {
+        "id": "root-canvas",
+        "type": "VCard",
+        "name": "About",
+        "props": {
+          "variant": "flat",
+          "color": "transparent"
+        },
+        "classes": ["w-100", "pa-4"],
+        "children": [
+          {
+            "id": "ui_mx92dpp4_6h53u39",
+            "type": "VCard",
+            "name": "About 2",
+            "props": {
+              "style": {
+                "display": "flex !important",
+                "flexDirection": "column !important",
+                "gap": "12px !important",
+                "padding": "24px !important",
+                "maxWidth": "560px !important",
+                "margin": "0 auto !important"
+              }
+            },
+            "classes": [],
+            "slots": {},
+            "children": [
+              {
+                "id": "ui_mx92dpp4_7lfr1ca",
+                "type": "TEXT",
+                "name": "About",
+                "props": {
+                  "style": {
+                    "fontSize": "28px !important",
+                    "fontWeight": "700 !important"
+                  }
+                },
+                "classes": [],
+                "slots": {},
+                "children": []
+              },
+              {
+                "id": "ui_mx92dpp4_bzw7a4d",
+                "type": "TEXT",
+                "name": "This page has no code of its own, yet it reads {{ remaining }} left from the global code.",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": []
+              },
+              {
+                "id": "ui_mx92dpp4_wwf2tr4",
+                "type": "VBtn",
+                "name": "Back",
+                "props": {},
+                "classes": [],
+                "slots": {},
+                "children": [
+                  {
+                    "id": "ui_mx92dpp4_wwf2tr4_text",
+                    "type": "TEXT",
+                    "name": "Back",
+                    "props": {},
+                    "classes": [],
+                    "children": [],
+                    "slots": {}
+                  }
+                ],
+                "events": {
+                  "click": {
+                    "type": "run",
+                    "code": "router.push('/')"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "slots": {}
+      }
+    }
+  ],
+  "layout": null,
+  "state": {},
+  "script": "// GLOBAL CODE: shared by every page, like a store.\n// Declare data with ref(), values worked out from it with computed().\nconst todos = ref([\n  { id: 1, title: 'Open the code panel and read it', done: true },\n  { id: 2, title: 'Add a todo of your own', done: false },\n  { id: 3, title: 'Press Preview and click around', done: false },\n])\nlet nextId = 4\n\nconst remaining = computed(() => todos.value.filter(todo => !todo.done).length)\n\nfunction add(title) {\n  if (!title.trim()) return showMessage('Write something first')\n  todos.value.push({ id: nextId++, title: title.trim(), done: false })\n}\nfunction toggle(todo) {\n  todo.done = !todo.done\n}\nfunction clearDone() {\n  todos.value = todos.value.filter(todo => !todo.done)\n}",
+  "theme": {
+    "mode": "system",
+    "colorPreset": "default",
+    "customPrimary": "#2196F3",
+    "customSecondary": "#03A9F4",
+    "extraColors": {},
+    "semanticPreset": "default",
+    "surfacePreset": "default",
+    "radius": null,
+    "density": "default",
+    "cardStyle": "elevated",
+    "shadowProfile": "default",
+    "interactiveStyle": "material",
+    "typography": "default",
+    "spacing": "default",
+    "fieldStyle": "default",
+    "headingFont": "default",
+    "bodyFont": "default"
+  }
+}
