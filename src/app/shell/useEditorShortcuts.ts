@@ -8,6 +8,8 @@ interface Shortcuts {
   focusMode: Ref<boolean>
   narrow: Ref<boolean>
   toggleFocus(): void
+  /** Does nothing in a project without code. */
+  toggleCodePanel(): void
   closePanels(): void
   /** Writes an unsaved change before the page is left or hidden. */
   flushSave(): void
@@ -20,6 +22,7 @@ export function useEditorShortcuts({
   focusMode,
   narrow,
   toggleFocus,
+  toggleCodePanel,
   closePanels,
   flushSave,
 }: Shortcuts) {
@@ -48,6 +51,11 @@ export function useEditorShortcuts({
     if (mod && e.code === 'Backslash' && !store.isPreviewMode) {
       e.preventDefault()
       toggleFocus()
+      return
+    }
+    if (mod && key === 'j' && !store.isPreviewMode) {
+      e.preventDefault()
+      toggleCodePanel()
       return
     }
     if (e.key === 'Escape') return onEscape()

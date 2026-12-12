@@ -4,6 +4,7 @@ import {
   templateHasSettings,
   useUiTreeStore,
   ROOT_NODE_ID,
+  ScriptLevel,
   type TemplateKind,
   isScriptProject,
 } from '../modules/ui-builder/entities/ui-node'
@@ -38,8 +39,15 @@ const props = defineProps<{ session: ProjectSession }>()
 const emit = defineEmits<{ openProjects: [dialog: ProjectDialog] }>()
 const store = useUiTreeStore()
 const ScriptPanel = defineAsyncComponent(loadScriptPanel)
-const { panel: codePanel } = useScriptPanel()
-const isCodePanelShown = computed(() => codePanel.isOpen && isScriptProject(store.project))
+const { panel: codePanel, toggle: toggleScriptPanel } = useScriptPanel()
+const isCodeProject = computed(() => isScriptProject(store.project))
+const isCodePanelShown = computed(() => codePanel.isOpen && isCodeProject.value)
+/** Opens on the selected element's own code, so choosing an element and pressing Code shows its script. */
+const toggleCodePanel = () => {
+  if (!isCodeProject.value) return
+  const hasSelectedElement = !!store.selectedNodeId && store.selectedNodeId !== store.rootNode.id
+  toggleScriptPanel(hasSelectedElement ? ScriptLevel.Element : ScriptLevel.Global)
+}
 const narrow = useMediaQuery('(max-width: 1100px)')
 const modifierKey = platformModifierKey()
 const designTab = useDesignTabPreference()
@@ -133,6 +141,7 @@ useEditorShortcuts({
   focusMode,
   narrow,
   toggleFocus,
+  toggleCodePanel,
   closePanels,
   flushSave: () => {
     store.flush()
@@ -165,6 +174,20 @@ useEditorShortcuts({
       >
         <span class="palette-button__label">Search</span>
         <kbd class="palette-button__kbd">{{ modifierKey }} K</kbd>
+      </VBtn>
+      <VBtn
+        v-if="isCodeProject"
+        size="small"
+        :variant="isCodePanelShown ? 'tonal' : 'text'"
+        color="primary"
+        prepend-icon="mdi-code-braces"
+        :aria-pressed="isCodePanelShown"
+        :aria-label="`Code (${modifierKey} J)`"
+        :title="`Open or close the code editor (${modifierKey} J)`"
+        @click="toggleCodePanel"
+      >
+        <span class="palette-button__label">Code</span>
+        <kbd class="palette-button__kbd">{{ modifierKey }} J</kbd>
       </VBtn>
       <!-- Saving is the normal state, so it stays quiet: a check mark, with words only for progress and problems. -->
       <span class="save-status" role="status" :class="{ 'text-error': store.saveState === SaveState.Error }">

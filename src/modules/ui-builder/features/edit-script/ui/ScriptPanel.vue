@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, toRef } from 'vue'
+import { computed, onScopeDispose, ref, toRef, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import {
   editorScope,
@@ -42,6 +42,11 @@ const target = computed<ScriptTarget>(() => ({
   pageId: page.value.id,
   nodeId: element.value?.id,
 }))
+// Choosing an element shows its own code; the other levels stay one click away.
+watch(
+  () => element.value?.id,
+  id => id && open(ScriptLevel.Element),
+)
 const isMissingElement = computed(() => panel.level === ScriptLevel.Element && !element.value)
 
 const { text, isDirty, isOutdated, problem, apply, discard } = useScriptDraft(target, toRef(props, 'projectId'))
