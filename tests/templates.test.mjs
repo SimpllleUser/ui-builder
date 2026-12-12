@@ -97,6 +97,7 @@ test('starter templates: dashboard, table page and sign-in form come ready with 
     addTemplate: kind => store.addTemplate(kind),
     openStructureGraph() {},
     toggleFocus() {},
+    toggleWireframe() {},
     togglePanel() {},
     modifierKey: 'Ctrl',
   }

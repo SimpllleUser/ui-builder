@@ -26,6 +26,8 @@ import CanvasEmptyState from './CanvasEmptyState.vue'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import MeasureOverlay from './MeasureOverlay.vue'
 import ResizeHandles from './ResizeHandles.vue'
+import { useWireframeMode } from '../model/useWireframeMode'
+import './wireframe.css'
 /** `previewOnly` shows the project without any way back to editing it. */
 const props = defineProps<{ previewOnly?: boolean }>()
 const emit = defineEmits<{ 'open-components': []; 'add-template': [kind: TemplateKind] }>()
@@ -34,6 +36,7 @@ const { rootNode, canUndo, canRedo, isPreviewMode, selectedNodeIds } = storeToRe
 const modifierKey = platformModifierKey()
 /** A project with code is previewed from what its run worked out. */
 const isRunningCode = computed(() => isPreviewMode.value && isScriptProject(store.project))
+const isWireframe = useWireframeMode()
 const viewport = ref(1280)
 const zoom = ref(100)
 const canvas = ref<HTMLElement>()
@@ -79,6 +82,17 @@ const leaveCanvas = (event: DragEvent) => {
       <BreakpointSwitcher v-if="!isPreviewMode" />
       <div class="canvas-toolbar__actions">
         <template v-if="!isPreviewMode">
+          <VBtn
+            prepend-icon="mdi-vector-square"
+            size="small"
+            :variant="isWireframe ? 'tonal' : 'text'"
+            :color="isWireframe ? 'primary' : undefined"
+            :aria-pressed="isWireframe"
+            title="Wireframe: the layout without colors and pictures"
+            @click="isWireframe = !isWireframe"
+          >
+            Wireframe
+          </VBtn>
           <VBtn
             icon="mdi-undo"
             size="small"
@@ -153,7 +167,11 @@ const leaveCanvas = (event: DragEvent) => {
       <ScriptProblems v-if="isRunningCode" />
       <PreviewActivity v-if="isRunningCode" />
       <component :is="'style'">{{ previewStyles }}</component>
-      <div class="canvas-device" :style="{ width: isPreviewMode ? undefined : canvasWidth }">
+      <div
+        class="canvas-device"
+        :class="{ 'canvas-device--wireframe': isWireframe && !isPreviewMode }"
+        :style="{ width: isPreviewMode ? undefined : canvasWidth }"
+      >
         <ThemeDefaultsProvider>
           <template v-if="isRunningCode">
             <ScriptNodeRenderer v-if="store.scriptTree" :key="store.previewRun" :resolved="store.scriptTree" />

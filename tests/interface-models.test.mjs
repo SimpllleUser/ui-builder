@@ -23,6 +23,7 @@ test('command palette: finds commands, components, pages, elements and settings,
     openProjects: () => calls.push('projects'),
     newProject: () => calls.push('newProject'),
     toggleFocus: () => calls.push('focus'),
+    toggleWireframe: () => calls.push('wireframe'),
     togglePanel: side => calls.push(`panel:${side}`),
     modifierKey: 'Ctrl',
   }
@@ -35,6 +36,9 @@ test('command palette: finds commands, components, pages, elements and settings,
     ['theme'],
     'the theme settings open from the search',
   )
+
+  find(buildCommands(store, host), 'wireframe')[0].run()
+  assert.deepEqual(calls.splice(0), ['wireframe'], 'the canvas look switches from the search')
 
   // Nothing selected: components, pages and editor commands are there; element settings are not.
   let commands = buildCommands(store, host)
