@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, toRef } from 'vue'
+import { computed, onScopeDispose, ref, toRef, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import {
   editorScope,
@@ -13,7 +13,9 @@ import {
 import { createTypeClient } from '../../../../../shared/lib/js-language'
 import { useScriptDraft } from '../model/useScriptDraft'
 import { usePointedVariable } from '../model/usePointedVariable'
+import { levelOnSelection } from '../model/levelOnSelection'
 import { useScriptPanel } from '../model/useScriptPanel'
+import { useScriptSubject } from '../model/useScriptSubject'
 import ScriptEditor from './ScriptEditor.vue'
 
 const MIN_HEIGHT = 160
@@ -31,12 +33,7 @@ const { panel, open, close } = useScriptPanel()
 const types = createTypeClient()
 onScopeDispose(types.dispose)
 
-const page = computed(() => store.project.pages.find(item => item.id === store.activePageId) ?? store.project.pages[0])
-/** The selected element, unless it is the page itself, whose code is the page's. */
-const element = computed(() => {
-  const id = store.selectedNodeId
-  return id && id !== page.value.root.id ? store.findNodeById(id) : null
-})
+const { page, element } = useScriptSubject()
 const target = computed<ScriptTarget>(() => ({
   level: panel.level,
   pageId: page.value.id,
@@ -71,6 +68,14 @@ const runErrors = computed(() => {
   const problems = isDirty.value ? [] : store.scriptProblems
   return new Map(problems.flatMap(item => (item.script === key && item.line ? [[item.line, item.message]] : [])))
 })
+
+// Choosing an element shows its own code; the other levels stay one click away.
+watch(
+  () => element.value?.id,
+  id => {
+    if (id) open(levelOnSelection(panel.level, isDirty.value))
+  },
+)
 
 const pointAt = usePointedVariable(target, text)
 

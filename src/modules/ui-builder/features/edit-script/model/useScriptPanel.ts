@@ -15,5 +15,13 @@ export function useScriptPanel() {
       if (line) panel.jump++
     },
     close: () => (panel.isOpen = false),
+    /** Opens the panel on `level`, or closes it when it is open already (closing leaves the level as it was). */
+    toggle(level: ScriptLevel) {
+      if (panel.isOpen) panel.isOpen = false
+      else {
+        panel.level = level
+        panel.isOpen = true
+      }
+    },
   }
 }

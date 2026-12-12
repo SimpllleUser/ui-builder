@@ -12,7 +12,7 @@ import { defineAsyncComponent, provide, ref, watch, computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ComponentsPalette } from '../modules/ui-builder/widgets/components-palette'
 import { MainCanvas } from '../modules/ui-builder/widgets/main-canvas'
-import { loadScriptPanel, useScriptPanel } from '../modules/ui-builder/features/edit-script'
+import { loadScriptPanel, useScriptPanel, useScriptPanelToggle } from '../modules/ui-builder/features/edit-script'
 import { SidebarTree } from '../modules/ui-builder/widgets/sidebar-tree'
 import { TemplateSettingsDialog } from '../modules/ui-builder/features/add-template'
 import { CodeExportDialog } from '../modules/ui-builder/widgets/code-export'
@@ -39,7 +39,12 @@ const emit = defineEmits<{ openProjects: [dialog: ProjectDialog] }>()
 const store = useUiTreeStore()
 const ScriptPanel = defineAsyncComponent(loadScriptPanel)
 const { panel: codePanel } = useScriptPanel()
-const isCodePanelShown = computed(() => codePanel.isOpen && isScriptProject(store.project))
+const isCodeProject = computed(() => isScriptProject(store.project))
+const isCodePanelShown = computed(() => codePanel.isOpen && isCodeProject.value)
+const toggleScriptPanel = useScriptPanelToggle()
+const toggleCodePanel = () => {
+  if (isCodeProject.value) toggleScriptPanel()
+}
 const narrow = useMediaQuery('(max-width: 1100px)')
 const modifierKey = platformModifierKey()
 const designTab = useDesignTabPreference()
@@ -133,6 +138,7 @@ useEditorShortcuts({
   focusMode,
   narrow,
   toggleFocus,
+  toggleCodePanel,
   closePanels,
   flushSave: () => {
     store.flush()
@@ -165,6 +171,20 @@ useEditorShortcuts({
       >
         <span class="palette-button__label">Search</span>
         <kbd class="palette-button__kbd">{{ modifierKey }} K</kbd>
+      </VBtn>
+      <VBtn
+        v-if="isCodeProject"
+        size="small"
+        :variant="isCodePanelShown ? 'tonal' : 'text'"
+        color="primary"
+        prepend-icon="mdi-code-braces"
+        :aria-pressed="isCodePanelShown"
+        :aria-label="`Code (${modifierKey} J)`"
+        :title="`Open or close the code editor (${modifierKey} J)`"
+        @click="toggleCodePanel"
+      >
+        <span class="palette-button__label">Code</span>
+        <kbd class="palette-button__kbd">{{ modifierKey }} J</kbd>
       </VBtn>
       <!-- Saving is the normal state, so it stays quiet: a check mark, with words only for progress and problems. -->
       <span class="save-status" role="status" :class="{ 'text-error': store.saveState === SaveState.Error }">
