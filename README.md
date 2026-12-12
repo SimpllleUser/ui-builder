@@ -151,7 +151,7 @@ What the file contains:
 - Conditions are translated to JavaScript with the same result as in the editor (missing values read as `undefined`, `==` compares as text, `empty`, `contains` and `length` become small helper functions written at the top of the file). A test runs the exported JavaScript against the editor's evaluator on many conditions, and compiles the generated files with Vue's own compiler.
 - A saved component has its parameters (`props.name`) as `defineProps`, so `props.name` in the template keeps working. The shared layout has `<RouterView />` where the page goes.
 
-Things to know about a single file: it has its own copy of the variables (the downloaded project shares them); input masks are not exported; table stripes, borders and header colours are CSS classes from `src/shared/tableStyles.css`, so copy that file too. The generator is in `entities/ui-node/model/vueExport.ts`; the dialog is the `code-export` widget.
+Things to know about a single file: it has its own copy of the variables (the downloaded project shares them); input masks are not exported; table stripes, borders and header colours are CSS classes from `src/shared/tableStyles.css`, so copy that file too. The generator and the dialog are both in the `code-export` widget (`model/vueExport.ts`).
 
 ### The Behavior guide
 
@@ -192,6 +192,8 @@ The code follows Feature-Sliced Design, from the top layer down:
 - `src/modules/projects`: several local projects: the repository (IndexedDB) in `entities/project`, opening, saving and tab locking in `features/manage-projects`, the switcher and dialogs in `widgets/project-switcher`.
 - `src/modules/ui-builder/features/mcp-bridge`: lets an MCP client edit the page open in the browser.
 - `src/modules/ui-builder/entities/ui-node`: the document, its store, validation and rendering. Conditions are read in `model/expression.ts` (parser `jsep` plus a fixed evaluator) and used by `model/runtime.ts`, the preview snapshot and the project check.
+- `src/modules/flow-lab`: the Code lab page (`/?flow`), a JavaScript sandbox outside the editor.
+- `src/modules/classic-builder`: the previous editor (`/?classic`).
 - `src/shared`: code with no knowledge of the editor (icons, DOM helpers, `useCheckedDrafts`, table styles).
 
 Every slice has a public API in its `index.ts`. Code outside a slice imports from there and never from files inside it, a layer imports only from layers below it, and slices of the same layer do not import each other (they are combined in `app`, for example through a slot or by passing what they need in). Fixed sets of values are enums, not union types.

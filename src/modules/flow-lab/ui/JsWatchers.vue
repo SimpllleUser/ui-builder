@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { WatcherKind, type WatcherState } from '../../../../../shared/lib/js-sandbox'
+import { WatcherKind, type WatcherState } from '../../../shared/lib/js-sandbox'
 
 const props = defineProps<{ watchers: WatcherState[]; code: string }>()
 defineEmits<{ line: [line: number] }>()

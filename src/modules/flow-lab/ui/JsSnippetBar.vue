@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { toScriptSetup } from '../../../../../shared/lib/js-language'
+import { toScriptSetup } from '../../../shared/lib/js-language'
 import { type Snippet } from '../model/snippets'
 import NameMenu from './NameMenu.vue'
 

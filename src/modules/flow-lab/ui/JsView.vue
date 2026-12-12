@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
-import { createTypeClient } from '../../../../../shared/lib/js-language'
-import { RecordKind } from '../../../../../shared/lib/js-sandbox'
+import { createTypeClient } from '../../../shared/lib/js-language'
+import { RecordKind } from '../../../shared/lib/js-sandbox'
 import { SAMPLE_CODE } from '../model/sample'
-import { JsEditor, LineNumbers, useTypeCheck } from '../../../../../shared/ui/code-editor'
+import { JsEditor, LineNumbers, useTypeCheck } from '../../../shared/ui/code-editor'
 import JsScenarios from './JsScenarios.vue'
 import JsSnippetBar from './JsSnippetBar.vue'
 import JsTimeline from './JsTimeline.vue'

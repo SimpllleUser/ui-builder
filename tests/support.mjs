@@ -85,8 +85,8 @@ before(async () => {
   ;({ readSpacing, writeSpacing, readFlex, writeFlex } = await server.ssrLoadModule(
     '/src/modules/ui-builder/entities/ui-node/model/layoutControls.ts',
   ))
-  ;({ groupNodes, ungroupNode } = await server.ssrLoadModule('/src/features/ui-builder/model/treeOperations.ts'))
-  ;({ clonePaletteItem } = await server.ssrLoadModule('/src/features/ui-builder/model/useClone.ts'))
+  ;({ groupNodes, ungroupNode } = await server.ssrLoadModule('/src/modules/classic-builder/model/treeOperations.ts'))
+  ;({ clonePaletteItem } = await server.ssrLoadModule('/src/modules/classic-builder/model/useClone.ts'))
   ;({ parseMoveDestination, canSavePrefabName } = await server.ssrLoadModule(
     '/src/modules/ui-builder/widgets/property-panel/model/propertyPanelUtils.ts',
   ))
@@ -96,7 +96,7 @@ before(async () => {
   guideContent = await server.ssrLoadModule('/src/modules/ui-builder/widgets/behavior-guide/model/guideContent.ts')
   const model = '/src/modules/ui-builder/entities/ui-node/model/'
   codegen = {
-    ...(await server.ssrLoadModule(`${model}vueExport.ts`)),
+    ...(await server.ssrLoadModule('/src/modules/ui-builder/widgets/code-export/model/vueExport.ts')),
     ...(await server.ssrLoadModule(`${model}expressionToJs.ts`)),
   }
   exportTargets = await server.ssrLoadModule('/src/modules/ui-builder/widgets/code-export/model/exportTargets.ts')

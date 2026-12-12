@@ -1,5 +1,5 @@
 /** The pieces of code kept by the Code tab, each with its saved sets of temporary values. */
-import type { Mocks } from '../../../../../shared/lib/js-sandbox'
+import type { Mocks } from '../../../shared/lib/js-sandbox'
 
 export interface Scenario {
   name: string

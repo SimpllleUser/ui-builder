@@ -15,7 +15,7 @@ import { useUiTreeStore } from '../modules/ui-builder/entities/ui-node'
 import { useApplyTheme } from '../modules/theme/entities/theme-settings'
 import './styles/global.css'
 const BuilderApp = defineAsyncComponent(() => import('./BuilderApp.vue'))
-const LegacyBuilder = defineAsyncComponent(() => import('../features/ui-builder/ui/UiBuilder.vue'))
+const LegacyBuilder = defineAsyncComponent(() => import('../modules/classic-builder').then(module => module.UiBuilder))
 // The previous editor is no longer offered in the menus. It stays reachable at /?classic for anyone who still needs it.
 const view = ref<AppView>(new URLSearchParams(window.location.search).has('classic') ? AppView.Legacy : AppView.Current)
 const leaveClassic = () => {

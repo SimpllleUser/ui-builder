@@ -1,15 +1,8 @@
-import {
-  exportLayout,
-  exportPage,
-  exportPrefab,
-  exportScriptProject,
-  isScriptProject,
-  ScriptFileKind,
-  StateSource,
-  type VueFile,
-} from '../../../entities/ui-node'
+import { isScriptProject } from '../../../entities/ui-node'
 import type { Page, Prefab, Project, UiNode } from '../../../entities/ui-node'
 import { toPascalCase } from '../../../../../shared/lib/pascalCase'
+import { exportScriptProject, ScriptFileKind } from './scriptExport/exportProject'
+import { exportLayout, exportPage, exportPrefab, StateSource, type VueFile } from './vueExport'
 
 export enum ExportTargetKind {
   Page = 'page',

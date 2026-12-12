@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ScriptPlayground } from '../../ui-builder/widgets/script-playground'
+import JsView from './JsView.vue'
 </script>
 
 <template>
@@ -7,7 +7,7 @@ import { ScriptPlayground } from '../../ui-builder/widgets/script-playground'
     <VMain class="page-scroll">
       <VContainer fluid>
         <h1 class="text-h6 mb-3">Code lab</h1>
-        <ScriptPlayground :is-active="true" />
+        <JsView :is-active="true" />
       </VContainer>
     </VMain>
   </VApp>

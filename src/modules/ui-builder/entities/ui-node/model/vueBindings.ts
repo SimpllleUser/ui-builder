@@ -4,7 +4,8 @@ const PATH = /^[A-Za-z_$][\w$]*(?:\.[\w$]+|\[\d+\])*$/
 const PATH_PART = /\.([\w$]+)|\[(\d+)\]/g
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 const FULL_BINDING = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/
-const BINDING = /\{\{\s*([^{}]+?)\s*\}\}/g
+/** Every `{{ }}` value of a text. */
+export const BINDING_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g
 
 export interface BoundText {
   /** The text has `{{ }}` values, so it is code in the template instead of plain text. */
@@ -33,7 +34,7 @@ export function bindText(text: string, toCode: (inside: string) => string = path
   if (!text.includes('{{')) return { dynamic: false, code: text }
   let code = ''
   let last = 0
-  for (const match of text.matchAll(BINDING)) {
+  for (const match of text.matchAll(BINDING_PATTERN)) {
     const inside = toCode(match[1])
     // An expression such as `a || b` cannot stand beside `??` without parentheses.
     const operand = /^[\w$.?[\]]+$/.test(inside) ? inside : `(${inside})`
@@ -42,21 +43,6 @@ export function bindText(text: string, toCode: (inside: string) => string = path
   }
   return { dynamic: true, code: `\`${code}${templateLiteralText(text.slice(last))}\`` }
 }
-
-/** Text of an element as it goes between tags: `{{ }}` values stay, characters of markup are escaped. */
-export function bindTextForTemplate(text: string, toCode: (inside: string) => string = pathToJs): string {
-  const escape = (chunk: string) => chunk.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-  let result = ''
-  let last = 0
-  for (const match of text.matchAll(BINDING)) {
-    result += escape(text.slice(last, match.index)) + `{{ ${toCode(match[1])} }}`
-    last = match.index + match[0].length
-  }
-  return result + escape(text.slice(last))
-}
-
-/** A string that has to sit inside a double-quoted attribute. */
-export const escapeAttribute = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 
 /** The same text as a JavaScript string expression: a literal, or a template literal with values. */
 export function textToJsExpression(text: string): string {

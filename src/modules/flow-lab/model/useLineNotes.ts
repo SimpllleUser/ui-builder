@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue'
-import { RecordKind, type CodeProblem, type RunOutput, type RunRecord } from '../../../../../shared/lib/js-sandbox'
+import { RecordKind, type CodeProblem, type RunOutput, type RunRecord } from '../../../shared/lib/js-sandbox'
 
 /** How many results of one line are shown beside it: a loop produces many. */
 const SHOWN_PER_LINE = 5

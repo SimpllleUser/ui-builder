@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Mocks } from '../../../../../shared/lib/js-sandbox'
+import type { Mocks } from '../../../shared/lib/js-sandbox'
 import type { Scenario } from '../model/snippets'
 import NameMenu from './NameMenu.vue'
 
