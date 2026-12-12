@@ -4,7 +4,6 @@ import {
   templateHasSettings,
   useUiTreeStore,
   ROOT_NODE_ID,
-  ScriptLevel,
   type TemplateKind,
   isScriptProject,
 } from '../modules/ui-builder/entities/ui-node'
@@ -13,7 +12,7 @@ import { defineAsyncComponent, provide, ref, watch, computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ComponentsPalette } from '../modules/ui-builder/widgets/components-palette'
 import { MainCanvas } from '../modules/ui-builder/widgets/main-canvas'
-import { loadScriptPanel, useScriptPanel } from '../modules/ui-builder/features/edit-script'
+import { loadScriptPanel, useScriptPanel, useScriptPanelToggle } from '../modules/ui-builder/features/edit-script'
 import { SidebarTree } from '../modules/ui-builder/widgets/sidebar-tree'
 import { TemplateSettingsDialog } from '../modules/ui-builder/features/add-template'
 import { CodeExportDialog } from '../modules/ui-builder/widgets/code-export'
@@ -39,14 +38,12 @@ const props = defineProps<{ session: ProjectSession }>()
 const emit = defineEmits<{ openProjects: [dialog: ProjectDialog] }>()
 const store = useUiTreeStore()
 const ScriptPanel = defineAsyncComponent(loadScriptPanel)
-const { panel: codePanel, toggle: toggleScriptPanel } = useScriptPanel()
+const { panel: codePanel } = useScriptPanel()
 const isCodeProject = computed(() => isScriptProject(store.project))
 const isCodePanelShown = computed(() => codePanel.isOpen && isCodeProject.value)
-/** Opens on the selected element's own code, so choosing an element and pressing Code shows its script. */
+const toggleScriptPanel = useScriptPanelToggle()
 const toggleCodePanel = () => {
-  if (!isCodeProject.value) return
-  const hasSelectedElement = !!store.selectedNodeId && store.selectedNodeId !== store.rootNode.id
-  toggleScriptPanel(hasSelectedElement ? ScriptLevel.Element : ScriptLevel.Global)
+  if (isCodeProject.value) toggleScriptPanel()
 }
 const narrow = useMediaQuery('(max-width: 1100px)')
 const modifierKey = platformModifierKey()
