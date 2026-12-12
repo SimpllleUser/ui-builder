@@ -46,6 +46,7 @@ export interface CommandHost {
   addTemplate(kind: TemplateKind): void
   openStructureGraph(): void
   toggleFocus(): void
+  toggleWireframe(): void
   toggleLayersPanel(): void
   toggleProperties(): void
   /** ⌘ on macOS, Ctrl elsewhere. */
@@ -331,6 +332,14 @@ export function buildCommands(store: Store, host: CommandHost): Command[] {
     shortcut: `${mod} \\`,
     keywords: 'hide panels sidebar distraction full screen zen',
     run: host.toggleFocus,
+  })
+  add({
+    id: 'editor:wireframe',
+    title: 'Toggle wireframe',
+    group: 'Editor',
+    icon: 'mdi-vector-square',
+    keywords: 'canvas layout boxes outlines grayscale sketch blueprint mode',
+    run: host.toggleWireframe,
   })
   add({
     id: 'editor:tour',

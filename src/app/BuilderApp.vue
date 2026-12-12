@@ -11,7 +11,7 @@ import { PanelSide } from './shell/panelSide'
 import { defineAsyncComponent, provide, ref, watch, computed } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { ComponentsPalette } from '../modules/ui-builder/widgets/components-palette'
-import { MainCanvas } from '../modules/ui-builder/widgets/main-canvas'
+import { MainCanvas, useWireframeMode } from '../modules/ui-builder/widgets/main-canvas'
 import { loadScriptPanel, useScriptPanel, useScriptPanelToggle } from '../modules/ui-builder/features/edit-script'
 import { SidebarTree } from '../modules/ui-builder/widgets/sidebar-tree'
 import { TemplateSettingsDialog } from '../modules/ui-builder/features/add-template'
@@ -75,6 +75,7 @@ const addTemplate = (kind: TemplateKind) => {
   if (templateHasSettings(kind)) templateInSettings.value = kind
   else store.addTemplate(kind)
 }
+const isWireframe = useWireframeMode()
 const graphOpen = ref(false)
 // The graph library is large, so it is fetched when the graph is first opened and kept after that.
 const StructureGraphDialog = defineAsyncComponent(() =>
@@ -104,6 +105,7 @@ const commandHost: CommandHost = {
   addTemplate,
   openStructureGraph: () => (graphOpen.value = true),
   toggleFocus,
+  toggleWireframe: () => (isWireframe.value = !isWireframe.value),
   toggleLayersPanel: () => togglePanel(PanelSide.Left),
   toggleProperties: () => togglePanel(PanelSide.Right),
   modifierKey,
