@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { inputValue } from '../../../../../shared/lib/dom'
-import { VariableKind, type VariableState } from '../../../../../shared/lib/js-sandbox'
+import { inputValue } from '../../../shared/lib/dom'
+import { VariableKind, type VariableState } from '../../../shared/lib/js-sandbox'
 import JsValueTree from './JsValueTree.vue'
 
 const props = defineProps<{

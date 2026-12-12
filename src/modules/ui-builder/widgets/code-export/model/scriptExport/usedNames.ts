@@ -1,10 +1,6 @@
-import { freeNamesOf } from '../../../../../../../shared/lib/js-analysis'
-import { actionReferences } from '../../actions'
-import { TEXT_NODE_TYPE } from '../../constants'
-import { ActionType } from '../../enums'
-import { eventEntries } from '../../events'
-import { childNodes } from '../../treeUtils'
-import type { UiNode } from '../../types'
+import { freeNamesOf } from '../../../../../../shared/lib/js-analysis/index'
+import { ActionType, TEXT_NODE_TYPE, actionReferences, childNodes, eventEntries } from '../../../../entities/ui-node'
+import type { UiNode } from '../../../../entities/ui-node'
 
 const BINDING = /\{\{\s*([^{}]+?)\s*\}\}/g
 

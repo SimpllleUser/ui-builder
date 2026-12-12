@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TimelineStep } from '../../../../../shared/lib/js-sandbox'
+import type { TimelineStep } from '../../../shared/lib/js-sandbox'
 
 const props = defineProps<{ steps: TimelineStep[]; code: string }>()
 defineEmits<{ line: [line: number] }>()

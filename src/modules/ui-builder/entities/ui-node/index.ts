@@ -57,17 +57,6 @@ export { buildOutline, OutlineKind, outlineToText, outlineToTextAll } from './mo
 export type { OutlineNode, OutlineSection } from './model/structureOutline'
 export { conditionVariables, repeatScopeNames, StartingOutcome, startingOutcome } from './model/conditionOutcome'
 export type { BehaviorNote } from './model/behaviorSummary'
-export {
-  exportLayout,
-  exportPage,
-  exportPrefab,
-  exportStore,
-  hasAppShell,
-  showsMessages,
-  StateSource,
-  unusableVariableNames,
-} from './model/vueExport'
-export type { VueFile } from './model/vueExport'
 export { useUiTreeStore } from './model/store'
 export {
   effectiveStyle,
@@ -151,9 +140,27 @@ export { editorScope, expressionScope, ScriptLevel } from './model/script/editor
 export type { ScriptTarget } from './model/script/editorScope'
 export { isScriptProject } from './model/script/logicMode'
 export { convertToScriptProject } from './model/script/conversion'
-export { exportScriptProject, ScriptFileKind, unreadableScripts } from './model/script/export/exportProject'
-export type { ScriptExport, ScriptFile } from './model/script/export/exportProject'
 export { loopNames, namesAround, namesAt } from './model/script/scope'
 export type { LoopNames } from './model/types'
 export { parseProject, serializeProject } from './model/document'
 export type { NodeLogicPatch } from './model/nodeMutations'
+export { actionReferences, actionToCode } from './model/actions'
+export type { CodeContext } from './model/actions'
+export { componentProps } from './model/componentBehaviors'
+export { CELL_SLOT_PREFIX } from './model/componentDefinitions'
+export { withDependencies } from './model/computedVariables'
+export { OUTLET_NODE_TYPE } from './model/constants'
+export { declarations } from './model/declarations'
+export type { VariableSettings } from './model/declarations'
+export { eventEntries } from './model/events'
+export { HelperName, addHelper, expressionToJs, helperSources } from './model/expressionToJs'
+export { formVariables, isForm } from './model/forms'
+export { jsLiteral, jsString } from './model/jsLiteral'
+export { typedPrefabValue } from './model/prefabParameters'
+export { responsiveRules } from './model/responsiveStyle'
+export { globalBindings, walkScoped } from './model/script/scope'
+export { STATUS_CHIP_PROPS, chipColumnKeys } from './model/statusChips'
+export { walkNodes } from './model/treeUtils'
+export { rulesToCode } from './model/validationRules'
+export { AMBIENT_NAMES, variablesOfNode } from './model/variableUsage'
+export { BINDING_PATTERN, bindText, pathToJs } from './model/vueBindings'

@@ -1,12 +1,6 @@
 import { useDebounceFn } from '@vueuse/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
-import {
-  createSandbox,
-  instrument,
-  type CodeProblem,
-  type Mocks,
-  type RunOutput,
-} from '../../../../../shared/lib/js-sandbox'
+import { createSandbox, instrument, type CodeProblem, type Mocks, type RunOutput } from '../../../shared/lib/js-sandbox'
 
 const TYPING_PAUSE_MS = 400
 const EMPTY: RunOutput = { records: [], variables: [], watchers: [], timeline: [] }

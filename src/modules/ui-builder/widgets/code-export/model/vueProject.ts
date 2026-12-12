@@ -1,18 +1,4 @@
-import {
-  exportLayout,
-  exportScriptProject,
-  isScriptProject,
-  unreadableScripts,
-  exportPage,
-  exportPrefab,
-  exportStore,
-  hasAppShell,
-  showsMessages,
-  StateSource,
-  unusableVariableNames,
-  type Prefab,
-  type Project,
-} from '../../../entities/ui-node'
+import { isScriptProject, type Prefab, type Project } from '../../../entities/ui-node'
 import { toPascalCase } from '../../../../../shared/lib/pascalCase'
 import { transliterate } from '../../../../../shared/lib/transliterate'
 import {
@@ -25,6 +11,17 @@ import {
   scaffoldFiles,
   withMessages,
 } from './vueProjectScaffold'
+import { exportScriptProject, unreadableScripts } from './scriptExport/exportProject'
+import {
+  exportLayout,
+  exportPage,
+  exportPrefab,
+  exportStore,
+  hasAppShell,
+  showsMessages,
+  StateSource,
+  unusableVariableNames,
+} from './vueExport'
 
 export interface VueProjectSources {
   name: string

@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { freeName, newSnippet, nextId, parseLibrary, type Library, type Snippet } from './snippets'
 import { SAMPLE_CODE } from './sample'
-import type { Mocks } from '../../../../../shared/lib/js-sandbox'
+import type { Mocks } from '../../../shared/lib/js-sandbox'
 
 const STORAGE_KEY = 'flow-lab:js-snippets'
 /** Where the single piece of code, and the one the sample replaced, were kept before there were snippets. */

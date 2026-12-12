@@ -1,19 +1,37 @@
-import { behaviorOf, clickEventOf, componentProps } from './componentBehaviors'
-import { CELL_SLOT_PREFIX, cellSlotName } from './componentDefinitions'
-import { OUTLET_NODE_TYPE, TEXT_NODE_TYPE } from './constants'
-import { actionToCode, lacksVariable, type CodeContext } from './actions'
-import { ActionType, BranchKind, ClickEvent, EventName } from './enums'
-import { loopNames } from './script/scope'
-import { actionsOf, eventEntries } from './events'
-import { formVariables, isForm } from './forms'
-import { walkNodes } from './treeUtils'
-import { rulesToCode } from './validationRules'
-import { responsiveRules } from './responsiveStyle'
-import { addHelper, expressionToJs, HelperName } from './expressionToJs'
-import { jsLiteral, jsString } from './jsLiteral'
-import { chipColumnKeys, STATUS_CHIP_PROPS } from './statusChips'
-import type { UiAction, UiNode } from './types'
-import { bindText, bindTextForTemplate, escapeAttribute, pathToJs } from './vueBindings'
+import {
+  ActionType,
+  BranchKind,
+  CELL_SLOT_PREFIX,
+  ClickEvent,
+  EventName,
+  HelperName,
+  OUTLET_NODE_TYPE,
+  STATUS_CHIP_PROPS,
+  TEXT_NODE_TYPE,
+  actionToCode,
+  actionsOf,
+  addHelper,
+  behaviorOf,
+  bindText,
+  cellSlotName,
+  chipColumnKeys,
+  clickEventOf,
+  componentProps,
+  eventEntries,
+  expressionToJs,
+  formVariables,
+  isForm,
+  jsLiteral,
+  jsString,
+  lacksVariable,
+  loopNames,
+  pathToJs,
+  responsiveRules,
+  rulesToCode,
+  walkNodes,
+} from '../../../entities/ui-node'
+import type { CodeContext, UiAction, UiNode } from '../../../entities/ui-node'
+import { bindTextForTemplate, escapeAttribute } from './templateText'
 
 const INDENT = '  '
 const LINE_LIMIT = 100

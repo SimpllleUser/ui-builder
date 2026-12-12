@@ -1,5 +1,5 @@
-import type { Binding } from '../../../../../../../shared/lib/js-analysis'
-import type { Prefab, Project, UiNode } from '../../types'
+import type { Binding } from '../../../../../../shared/lib/js-analysis/index'
+import type { Prefab, Project, UiNode } from '../../../../entities/ui-node'
 
 export enum ScriptFileKind {
   Page = 'page',

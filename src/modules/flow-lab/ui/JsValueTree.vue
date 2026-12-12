@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ValueNode } from '../../../../../shared/lib/js-sandbox'
+import type { ValueNode } from '../../../shared/lib/js-sandbox'
 
 defineProps<{ text: string; nodes: ValueNode[]; label?: string }>()
 </script>

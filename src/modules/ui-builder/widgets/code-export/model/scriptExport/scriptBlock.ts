@@ -6,10 +6,9 @@ import {
   freeNamesOf,
   splitImports,
   vueImportsOf,
-} from '../../../../../../../shared/lib/js-analysis'
-import { PrefabPropType } from '../../enums'
-import { helperSources } from '../../expressionToJs'
-import type { ExportedForm, TemplateContext } from '../../vueTemplate'
+} from '../../../../../../shared/lib/js-analysis/index'
+import { PrefabPropType, helperSources } from '../../../../entities/ui-node'
+import type { ExportedForm, TemplateContext } from '../vueTemplate'
 import { ScriptFileKind, type FileRequest, type Writer } from './types'
 import { namesOfTree } from './usedNames'
 

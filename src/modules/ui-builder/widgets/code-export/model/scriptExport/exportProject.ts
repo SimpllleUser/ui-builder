@@ -11,13 +11,11 @@ import {
   syntaxProblemOfScript,
   vueImportsOf,
   type Binding,
-} from '../../../../../../../shared/lib/js-analysis'
-import { toPascalCase } from '../../../../../../../shared/lib/pascalCase'
-import { globalBindings, loopNames, walkScoped } from '../scope'
-import { styleClassSheet } from '../../styleClasses'
-import { walkNodes } from '../../treeUtils'
-import type { Page, Prefab, Project, UiNode } from '../../types'
-import { renderNodes, type TemplateContext } from '../../vueTemplate'
+} from '../../../../../../shared/lib/js-analysis/index'
+import { toPascalCase } from '../../../../../../shared/lib/pascalCase'
+import { globalBindings, loopNames, styleClassSheet, walkNodes, walkScoped } from '../../../../entities/ui-node'
+import type { Page, Prefab, Project, UiNode } from '../../../../entities/ui-node'
+import { renderNodes, type TemplateContext } from '../vueTemplate'
 import { scriptBlock } from './scriptBlock'
 import { ScriptFileKind, type FileRequest, type ScriptExport, type Writer } from './types'
 import { namesOfTree } from './usedNames'

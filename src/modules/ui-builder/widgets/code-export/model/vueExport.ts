@@ -1,15 +1,21 @@
-import { expressionToJs, helperSources, type HelperName } from './expressionToJs'
-import { jsLiteral, jsString } from './jsLiteral'
-import { withDependencies } from './computedVariables'
-import { emptyLike } from './dataSources'
-import { ActionType, PrefabPropType } from './enums'
-import { prefabPropType, typedPrefabValue } from './prefabParameters'
-import { eventEntries } from './events'
-import { variableNameError } from './projectMutations'
-import { walkNodes } from './treeUtils'
-import { AMBIENT_NAMES, variablesOfNode } from './variableUsage'
-import { styleClassSheet } from './styleClasses'
-import type { Page, Prefab, PrefabProp, Project, UiNode } from './types'
+import {
+  AMBIENT_NAMES,
+  ActionType,
+  PrefabPropType,
+  declarations,
+  eventEntries,
+  helperSources,
+  jsLiteral,
+  jsString,
+  prefabPropType,
+  styleClassSheet,
+  typedPrefabValue,
+  variableNameError,
+  variablesOfNode,
+  walkNodes,
+  withDependencies,
+} from '../../../entities/ui-node'
+import type { HelperName, Page, Prefab, PrefabProp, Project, UiNode, VariableSettings } from '../../../entities/ui-node'
 import { renderNodes, type ExportedForm, type TemplateContext } from './vueTemplate'
 
 const INDENT = '  '
@@ -29,9 +35,6 @@ export interface VueFile {
   fileName: string
   code: string
 }
-
-/** What a project knows besides the starting values of its variables: how they are filled, and its shared styles. */
-export type VariableSettings = Pick<Project, 'computed' | 'sources' | 'styleClasses'>
 
 const MESSAGES_IMPORT = "import { useMessagesStore } from '../stores/messages'"
 const SNACKBAR = [
@@ -57,51 +60,6 @@ function declaredVariables(used: string[], { computed, sources }: VariableSettin
     if (loadingVariable) names.add(loadingVariable)
   }
   return [...names]
-}
-
-export interface Declarations {
-  /** `const x = ref(…)` and `computed(…)` lines. */
-  lines: string[]
-  /** The requests that fill the data sources. */
-  requests: string[]
-  usesComputed: boolean
-}
-
-export function declarations(
-  names: string[],
-  state: Record<string, unknown>,
-  settings: VariableSettings,
-  helpers: Set<HelperName>,
-): Declarations {
-  const computed = settings.computed ?? {}
-  const sources = Object.entries(settings.sources ?? {}).filter(([name]) => names.includes(name))
-  const loading = new Set(sources.map(([, source]) => source.loadingVariable))
-  const known = new Set(names)
-  const initial = (name: string) => {
-    if (loading.has(name)) return true
-    const value = name in state ? state[name] : ''
-    return sources.some(([source]) => source === name) ? emptyLike(value) : value
-  }
-  const refs = names.filter(name => !Object.hasOwn(computed, name))
-  const derived = names.filter(name => Object.hasOwn(computed, name))
-  const formula = (name: string) =>
-    expressionToJs(computed[name], known, helpers, input => (known.has(input) ? `${input}.value` : 'undefined'))
-  return {
-    lines: [
-      ...refs.map(name => `const ${name} = ref(${jsLiteral(initial(name), 0)})`),
-      ...derived.map(name => `const ${name} = computed(() => ${formula(name)})`),
-    ],
-    requests: sources.map(([name, { url, loadingVariable }]) =>
-      [
-        `fetch(${jsString(url)})`,
-        `${INDENT}.then(response => response.json())`,
-        `${INDENT}.then(data => (${name}.value = data))`,
-        `${INDENT}.catch(error => console.error(error))`,
-        ...(loadingVariable ? [`${INDENT}.finally(() => (${loadingVariable}.value = false))`] : []),
-      ].join('\n'),
-    ),
-    usesComputed: derived.length > 0,
-  }
 }
 
 function resetFunction(form: ExportedForm, state: Record<string, unknown>): string {
