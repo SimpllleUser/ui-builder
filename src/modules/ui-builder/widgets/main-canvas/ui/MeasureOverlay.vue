@@ -5,8 +5,10 @@ import { elementBox, findCanvasElement, nodeIdAt } from '../model/canvasGeometry
 import { measureBetween, type Measure } from '../model/measure'
 import { useCanvasUpdates } from '../model/useCanvasUpdates'
 
-/** While Alt is held, shows how far the selected element is from the element under the pointer. */
-const props = defineProps<{ container?: HTMLElement }>()
+/**
+ * While Alt is held, or `always`, shows how far the selected element is from the element under the pointer.
+ */
+const props = defineProps<{ container?: HTMLElement; always?: boolean }>()
 const store = useUiTreeStore()
 
 const measures = ref<Measure[]>([])
@@ -20,7 +22,7 @@ const otherId = (selectedId: string) =>
 const measure = (): Measure[] => {
   const container = props.container
   const selectedId = store.selectedNodeIds.length === 1 ? store.selectedNodeId : null
-  if (!altHeld || !container || !selectedId) return []
+  if (!(altHeld || props.always) || !container || !selectedId) return []
   const targetId = otherId(selectedId)
   const selected = findCanvasElement(container, selectedId)
   const target = targetId ? findCanvasElement(container, targetId) : null
@@ -62,7 +64,7 @@ watch(
   },
   { immediate: true },
 )
-watch(() => store.selectedNodeId, update)
+watch([() => store.selectedNodeId, () => props.always], update)
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('keyup', onKey)

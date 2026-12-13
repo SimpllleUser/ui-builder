@@ -26,6 +26,7 @@ import CanvasEmptyState from './CanvasEmptyState.vue'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import MeasureOverlay from './MeasureOverlay.vue'
 import ResizeHandles from './ResizeHandles.vue'
+import WireframeLabels from './WireframeLabels.vue'
 import { useWireframeMode } from '../model/useWireframeMode'
 import './wireframe.css'
 /** `previewOnly` shows the project without any way back to editing it. */
@@ -88,7 +89,7 @@ const leaveCanvas = (event: DragEvent) => {
             :variant="isWireframe ? 'tonal' : 'text'"
             :color="isWireframe ? 'primary' : undefined"
             :aria-pressed="isWireframe"
-            title="Wireframe: the layout without colors and pictures"
+            title="Wireframe: the layout as a blueprint, with containers named and distances of the selection"
             @click="isWireframe = !isWireframe"
           >
             Wireframe
@@ -186,10 +187,11 @@ const leaveCanvas = (event: DragEvent) => {
       </div>
       <PreviewMessage v-if="isPreviewMode" />
       <template v-if="!isPreviewMode">
+        <WireframeLabels v-if="isWireframe" :container="canvas" />
         <HoverBadge :container="canvas" />
         <SelectionToolbar :container="canvas" />
         <ResizeHandles :container="canvas" />
-        <MeasureOverlay :container="canvas" />
+        <MeasureOverlay :container="canvas" :always="isWireframe" />
       </template>
       <p v-if="empty && !isPreviewMode" class="drop-hint">Drop components in the outlined area above.</p>
     </div>
