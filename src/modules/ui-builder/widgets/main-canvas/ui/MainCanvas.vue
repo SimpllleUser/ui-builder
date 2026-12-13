@@ -26,6 +26,7 @@ import CanvasEmptyState from './CanvasEmptyState.vue'
 import { usePreviewStyles } from '../model/usePreviewStyles'
 import MeasureOverlay from './MeasureOverlay.vue'
 import ResizeHandles from './ResizeHandles.vue'
+import WireframeLabels from './WireframeLabels.vue'
 import { useWireframeMode } from '../model/useWireframeMode'
 import './wireframe.css'
 /** `previewOnly` shows the project without any way back to editing it. */
@@ -186,6 +187,7 @@ const leaveCanvas = (event: DragEvent) => {
       </div>
       <PreviewMessage v-if="isPreviewMode" />
       <template v-if="!isPreviewMode">
+        <WireframeLabels v-if="isWireframe" :container="canvas" />
         <HoverBadge :container="canvas" />
         <SelectionToolbar :container="canvas" />
         <ResizeHandles :container="canvas" />

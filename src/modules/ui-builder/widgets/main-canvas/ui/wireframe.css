@@ -1,6 +1,6 @@
 /*
- * The canvas as a blueprint: boxes and text on drawing paper, to judge the layout without the theme. Only the look
- * changes. Everything on the page is repainted through the theme variables, so the selection can keep its own colour.
+ * The canvas as a blueprint: the real components on drawing paper, without the theme. Only paint is changed here,
+ * never size, spacing or position, so the page stays exactly where it is in the normal view.
  */
 .canvas-device--wireframe {
   --paper: 16, 52, 92;
@@ -46,10 +46,7 @@
   color: rgb(var(--ink)) !important;
   border-color: var(--line) !important;
 }
-.canvas-device--wireframe .ui-builder-element:not(.v-img, .v-btn, .is-drag-over, [data-node-id='root-canvas']) {
-  background: transparent !important;
-}
-.canvas-device--wireframe .ui-builder-element[data-node-id='root-canvas'] {
+.canvas-device--wireframe .ui-builder-element:not(.v-img, .v-btn, .is-drag-over) {
   background: transparent !important;
 }
 .canvas-device--wireframe .v-card.ui-builder-element {
@@ -62,7 +59,7 @@
 .canvas-device--wireframe .v-alert__underlay,
 .canvas-device--wireframe .v-img__img,
 .canvas-device--wireframe .v-img__gradient {
-  display: none;
+  visibility: hidden;
 }
 /* What can be pressed, and how far a bar is filled, is hatched. */
 .canvas-device--wireframe .v-btn.ui-builder-element:not(.is-drag-over) {
@@ -86,45 +83,4 @@
 /* The selection wins over the lines above. */
 .canvas-device--wireframe .ui-builder-element.is-selected {
   outline: 2px solid rgb(var(--editor-primary));
-}
-/*
- * Labels of the blocks, as on a drawing. Each kind has a corner of its own, as a row, its column and the card in it
- * often start at the same point. (`::after` is taken by the behavior markers.)
- */
-.canvas-device--wireframe :is(.v-row, .v-col, [class*='v-col-'], .v-card, .v-img, .v-form).ui-builder-element::before {
-  position: absolute;
-  z-index: 1;
-  padding: 0 4px;
-  background: rgb(var(--paper));
-  color: rgba(var(--ink), 0.75);
-  font:
-    600 9px/13px 'JetBrains Mono Variable',
-    monospace;
-  letter-spacing: 0.08em;
-  pointer-events: none;
-}
-.canvas-device--wireframe .v-row.ui-builder-element::before {
-  content: 'ROW';
-  top: 0;
-  right: 0;
-}
-.canvas-device--wireframe :is(.v-col, [class*='v-col-']).ui-builder-element::before {
-  content: 'COL';
-  top: 0;
-  left: 0;
-}
-.canvas-device--wireframe .v-card.ui-builder-element::before {
-  content: 'CARD';
-  bottom: 0;
-  left: 0;
-}
-.canvas-device--wireframe .v-img.ui-builder-element::before {
-  content: 'IMAGE';
-  top: 0;
-  left: 0;
-}
-.canvas-device--wireframe .v-form.ui-builder-element::before {
-  content: 'FORM';
-  bottom: 0;
-  right: 0;
 }
