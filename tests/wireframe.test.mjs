@@ -10,6 +10,8 @@ test('a wireframe label names the component, then the element or what it says', 
   assert.equal(wireframeLabel('Card', 'Card', {}), 'Card')
   assert.equal(wireframeLabel('Card', 'Oxygen', {}), 'Card · Oxygen')
   assert.equal(wireframeLabel('Input Field', 'Input Field', { label: 'Email' }), 'Input Field · Email')
+  assert.equal(wireframeLabel('Col', 'Col', {}, '4/12'), 'Col · 4/12')
+  assert.equal(wireframeLabel('Col', 'Sidebar', {}, '3/12'), 'Col · Sidebar · 3/12')
 })
 
 test('wireframe labels sit on the top edge and move aside instead of covering each other', async () => {

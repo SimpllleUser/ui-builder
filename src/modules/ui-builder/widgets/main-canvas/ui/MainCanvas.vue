@@ -89,7 +89,7 @@ const leaveCanvas = (event: DragEvent) => {
             :variant="isWireframe ? 'tonal' : 'text'"
             :color="isWireframe ? 'primary' : undefined"
             :aria-pressed="isWireframe"
-            title="Wireframe: the layout without colors and pictures"
+            title="Wireframe: the layout as a blueprint, with containers named and distances of the selection"
             @click="isWireframe = !isWireframe"
           >
             Wireframe
@@ -191,7 +191,7 @@ const leaveCanvas = (event: DragEvent) => {
         <HoverBadge :container="canvas" />
         <SelectionToolbar :container="canvas" />
         <ResizeHandles :container="canvas" />
-        <MeasureOverlay :container="canvas" />
+        <MeasureOverlay :container="canvas" :always="isWireframe" />
       </template>
       <p v-if="empty && !isPreviewMode" class="drop-hint">Drop components in the outlined area above.</p>
     </div>

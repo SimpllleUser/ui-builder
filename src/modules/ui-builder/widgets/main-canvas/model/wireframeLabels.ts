@@ -22,11 +22,14 @@ export interface PlacedLabel {
   left: number
 }
 
-/** The component's name, followed by the element's own name, or else by what it says. */
-export function wireframeLabel(typeName: string, name: string, props: Record<string, unknown>): string {
+/**
+ * The component's name, followed by the element's own name, or else by what it says, and by a `note` about its
+ * place in the layout.
+ */
+export function wireframeLabel(typeName: string, name: string, props: Record<string, unknown>, note?: string): string {
   const hint = HINT_PROPS.map(prop => props[prop]).find(value => typeof value === 'string' && value)
   const detail = name && name !== typeName ? name : hint
-  return detail ? `${typeName} · ${detail}` : typeName
+  return [typeName, detail, note].filter(Boolean).join(' · ')
 }
 
 const labelWidth = (text: string) => Math.round(text.length * CHARACTER_WIDTH + LABEL_PADDING)
