@@ -16,9 +16,6 @@ export let server,
   writeSpacing,
   readFlex,
   writeFlex,
-  groupNodes,
-  ungroupNode,
-  clonePaletteItem,
   parseMoveDestination,
   canSavePrefabName,
   jsonTree,
@@ -85,8 +82,6 @@ before(async () => {
   ;({ readSpacing, writeSpacing, readFlex, writeFlex } = await server.ssrLoadModule(
     '/src/modules/ui-builder/entities/ui-node/model/layoutControls.ts',
   ))
-  ;({ groupNodes, ungroupNode } = await server.ssrLoadModule('/src/modules/classic-builder/model/treeOperations.ts'))
-  ;({ clonePaletteItem } = await server.ssrLoadModule('/src/modules/classic-builder/model/useClone.ts'))
   ;({ parseMoveDestination, canSavePrefabName } = await server.ssrLoadModule(
     '/src/modules/ui-builder/widgets/property-panel/model/propertyPanelUtils.ts',
   ))

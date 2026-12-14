@@ -1,8 +1,6 @@
-/** Editing JavaScript: highlighting, key handling, and TypeScript's completion, hover and type errors. */
-export { deletePair, nameAt, newLine, shiftLines, toggleComment, typePair } from './editing'
-export type { TextEdit } from './editing'
+/** Help for writing JavaScript: TypeScript's completion, hover and type errors, and names in the text. */
+export { isTypingName, nameAt } from './names'
 export { toScriptSetup } from './exportSfc'
-export { highlightJs, JsPartKind, markRanges } from './highlight'
 export { createTypeClient } from './language/client'
 export type { TypeClient } from './language/client'
 export { CompletionKind } from './language/protocol'

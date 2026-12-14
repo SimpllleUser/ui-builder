@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
+import { useTimeoutFn } from '@vueuse/core'
 import { useUiTreeStore } from '../../../entities/ui-node'
 
 /** The message a “show a message” action puts at the bottom of Preview, for a few seconds. */
@@ -7,17 +8,15 @@ const store = useUiTreeStore()
 const VISIBLE_MS = 4000
 
 const text = ref('')
-let timer: ReturnType<typeof setTimeout> | undefined
+const { start: hideLater } = useTimeoutFn(() => (text.value = ''), VISIBLE_MS, { immediate: false })
 watch(
   () => store.previewMessage,
   message => {
-    clearTimeout(timer)
     text.value = message?.text ?? ''
-    timer = setTimeout(() => (text.value = ''), VISIBLE_MS)
+    hideLater()
   },
   { immediate: true },
 )
-onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>

@@ -6,9 +6,6 @@ import {
   writeSpacing,
   readFlex,
   writeFlex,
-  groupNodes,
-  ungroupNode,
-  clonePaletteItem,
   parseMoveDestination,
   canSavePrefabName,
   jsonTree,
@@ -127,47 +124,6 @@ test('form can be inserted into the canvas as a composite component', () => {
     form.children.map(child => child.type),
     ['VTextField', 'VTextField', 'VBtn'],
   )
-})
-
-test('legacy tree operations group siblings, preserve order, and ungroup cleanly', () => {
-  const nodes = [
-    { id: 1, name: 'VBtn', props: {}, children: [] },
-    { id: 2, name: 'VChip', props: {}, children: [] },
-    { id: 3, name: 'VAlert', props: {}, children: [] },
-  ]
-  const wrapper = groupNodes(nodes, [3, 1], children => ({ id: 10, name: 'Div', props: {}, children }))
-  assert.equal(wrapper.id, 10)
-  assert.deepEqual(
-    nodes.map(node => node.id),
-    [10, 2],
-  )
-  assert.deepEqual(
-    wrapper.children.map(node => node.id),
-    [1, 3],
-  )
-  assert.deepEqual(
-    ungroupNode(nodes, 10).map(node => node.id),
-    [1, 3],
-  )
-  assert.deepEqual(
-    nodes.map(node => node.id),
-    [1, 3, 2],
-  )
-})
-
-test('legacy clone copies props without copying child references', () => {
-  const original = {
-    id: 1,
-    name: 'Div',
-    type: 'div',
-    props: { class: 'box', nested: { active: true } },
-    children: [{ id: 2, name: 'VBtn', type: 'button', props: {} }],
-  }
-  const clone = clonePaletteItem(original)
-  assert.notEqual(clone.id, original.id)
-  assert.deepEqual(clone.props, original.props)
-  assert.notEqual(clone.props, original.props)
-  assert.deepEqual(clone.children, [])
 })
 
 test('move target and save dialog helpers reject malformed or empty values', () => {

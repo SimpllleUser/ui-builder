@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { inputValue } from '../../../../../../shared/lib/dom'
+import { usePointerDrag } from '../../../../../../shared/lib/usePointerDrag'
 
 /**
  * A small number input with a short label, like those in Figma. Dragging the label left or right changes the value
@@ -30,24 +30,17 @@ const onInput = (event: Event) => {
   emit('update:modelValue', text === '' ? null : clamp(Number(text)))
 }
 
-const scrubbing = ref(false)
+interface ScrubOrigin {
+  x: number
+  value: number
+}
+const { isDragging: scrubbing, start } = usePointerDrag<ScrubOrigin>((event, origin) => {
+  const steps = Math.round((event.clientX - origin.x) / SCRUB_PIXELS_PER_STEP)
+  emit('update:modelValue', clamp(origin.value + steps * props.step * (event.shiftKey ? FAST_FACTOR : 1)))
+})
 const startScrub = (event: PointerEvent) => {
   event.preventDefault()
-  const origin = { x: event.clientX, value: props.modelValue ?? 0 }
-  scrubbing.value = true
-  const move = (e: PointerEvent) => {
-    const steps = Math.round((e.clientX - origin.x) / SCRUB_PIXELS_PER_STEP)
-    emit('update:modelValue', clamp(origin.value + steps * props.step * (e.shiftKey ? FAST_FACTOR : 1)))
-  }
-  const stop = () => {
-    scrubbing.value = false
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', stop)
-    window.removeEventListener('pointercancel', stop)
-  }
-  window.addEventListener('pointermove', move)
-  window.addEventListener('pointerup', stop)
-  window.addEventListener('pointercancel', stop)
+  start({ x: event.clientX, value: props.modelValue ?? 0 })
 }
 </script>
 

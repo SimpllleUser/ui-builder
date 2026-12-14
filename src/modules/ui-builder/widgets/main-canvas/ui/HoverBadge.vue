@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import {
   useUiTreeStore,
   describeBehaviors,
@@ -20,7 +21,6 @@ const SHOW_DELAY_MS = 120
 const hoveredId = ref<string | null>(null)
 const box = ref<ElementBox | null>(null)
 const badgeTop = ref(0)
-let showTimer: ReturnType<typeof setTimeout> | undefined
 let frame = 0
 
 /** Text elements are skipped, and the page itself gets no badge. */
@@ -46,49 +46,27 @@ const place = () => {
     badgeTop.value = labelTop(box.value, container, BADGE_HEIGHT, BADGE_GAP)
   })
 }
-const hover = (id: string | null) => {
-  clearTimeout(showTimer)
-  if (id === hoveredId.value) return
-  if (!id) {
-    hoveredId.value = null
-    box.value = null
-    return
-  }
-  // A short delay keeps the badge from flickering while the pointer crosses elements on its way somewhere else.
-  showTimer = setTimeout(() => {
+// A short delay keeps the badge from flickering while the pointer crosses elements on its way somewhere else.
+const { start: showLater, stop: cancelShow } = useTimeoutFn(
+  (id: string) => {
     hoveredId.value = id
     place()
-  }, SHOW_DELAY_MS)
-}
-const onOver = (event: MouseEvent) => hover(elementAt(event.target))
-const onLeave = () => hover(null)
-
-watch(
-  () => props.container,
-  (container, previous) => {
-    for (const [target, add] of [
-      [previous, false],
-      [container, true],
-    ] as const) {
-      if (!target) continue
-      const method = add ? 'addEventListener' : 'removeEventListener'
-      target[method]('mouseover', onOver as EventListener)
-      target[method]('mouseleave', onLeave)
-      target[method]('dragstart', onLeave)
-      target[method]('scroll', place, { passive: true } as AddEventListenerOptions)
-    }
   },
-  { immediate: true },
+  SHOW_DELAY_MS,
+  { immediate: false },
 )
-onBeforeUnmount(() => {
-  clearTimeout(showTimer)
-  cancelAnimationFrame(frame)
-  const container = props.container
-  container?.removeEventListener('mouseover', onOver as EventListener)
-  container?.removeEventListener('mouseleave', onLeave)
-  container?.removeEventListener('dragstart', onLeave)
-  container?.removeEventListener('scroll', place)
-})
+const hover = (id: string | null) => {
+  cancelShow()
+  if (id === hoveredId.value) return
+  if (id) return showLater(id)
+  hoveredId.value = null
+  box.value = null
+}
+const container = () => props.container
+useEventListener(container, 'mouseover', event => hover(elementAt(event.target)))
+useEventListener(container, ['mouseleave', 'dragstart'], () => hover(null))
+useEventListener(container, 'scroll', place, { passive: true })
+onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 const node = computed(() => (hoveredId.value ? store.findNodeById(hoveredId.value) : null))
 // The selected element already has its name in the toolbar, and the element may be gone after an edit.

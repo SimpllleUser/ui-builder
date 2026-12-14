@@ -3,7 +3,8 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { createTypeClient } from '../../../shared/lib/js-language'
 import { RecordKind } from '../../../shared/lib/js-sandbox'
 import { SAMPLE_CODE } from '../model/sample'
-import { JsEditor, LineNumbers, useTypeCheck } from '../../../shared/ui/code-editor'
+import { useTypeCheck } from '../../../shared/ui/code-editor'
+import { CodeMirrorEditor } from '../../../shared/ui/code-mirror'
 import JsScenarios from './JsScenarios.vue'
 import JsSnippetBar from './JsSnippetBar.vue'
 import JsTimeline from './JsTimeline.vue'
@@ -37,7 +38,7 @@ const errors = computed(() => new Map(problems.value.map(item => [item.line, ite
 const logs = computed(() => output.value.records.filter(record => record.kind === RecordKind.Log))
 
 const activeLine = ref(1)
-const editor = ref<InstanceType<typeof JsEditor>>()
+const editor = ref<InstanceType<typeof CodeMirrorEditor>>()
 const goTo = (line: number) => editor.value?.goTo(line)
 const lineAt = (position: number) => code.value.slice(0, position).split('\n').length
 </script>
@@ -73,15 +74,13 @@ const lineAt = (position: number) => code.value.slice(0, position).split('\n').l
     />
 
     <div class="code">
-      <LineNumbers :count="notes.length" :active-line="activeLine" @pick="goTo" />
-      <JsEditor
+      <CodeMirrorEditor
         :key="snippetId"
         ref="editor"
         v-model="code"
         :errors="errors"
         :type-problems="typeProblems"
         :types="types"
-        :active-line="activeLine"
         @line="activeLine = $event"
         @commit="run"
       />
@@ -150,7 +149,7 @@ const lineAt = (position: number) => code.value.slice(0, position).split('\n').l
   --code-line: 20px;
   --code-padding: 8px;
   display: grid;
-  grid-template-columns: auto minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   margin-bottom: 8px;
   border-radius: 6px;
   background: rgba(var(--v-theme-on-surface), 0.05);

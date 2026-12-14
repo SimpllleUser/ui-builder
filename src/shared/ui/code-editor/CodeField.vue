@@ -80,7 +80,6 @@ const onKeyup = (event: KeyboardEvent) => {
 <style scoped>
 .code-field {
   /* The list of suggestions is placed one "line" below the top: the height of the field. */
-  --code-padding: 0px;
   --code-line: 40px;
   position: relative;
 }

@@ -1,8 +1,5 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import type { CompletionItem, Description, TypeClient } from '../../lib/js-language'
-
-/** Completion opens by itself while a name or a member is being typed. */
-const TYPING_MEMBER_OR_NAME = /(?:[A-Za-z_$][\w$]*|[\w$)\]'"`]\??\.)$/
+import { isTypingName, type CompletionItem, type Description, type TypeClient } from '../../lib/js-language'
 
 interface Request {
   code: string
@@ -21,7 +18,7 @@ export function useTypeCompletion(client: TypeClient, code: Ref<string>, positio
   const request = computed<Request | null>(() => {
     if (!isOpen.value) return null
     const before = code.value.slice(0, position.value)
-    if (!isAsked.value && !TYPING_MEMBER_OR_NAME.test(before)) return null
+    if (!isAsked.value && !isTypingName(before)) return null
     return { code: code.value, position: position.value }
   })
 

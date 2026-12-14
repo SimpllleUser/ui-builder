@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { hasOpenOverlay, isInTextField } from '../../../../../shared/lib/dom'
 import type { useUiTreeStore } from '../../../entities/ui-node'
 
@@ -25,12 +25,6 @@ export function useClipboardShortcuts(store: ReturnType<typeof useUiTreeStore>) 
     if (text && store.pasteElements(text)) event.preventDefault()
   }
 
-  onMounted(() => {
-    document.addEventListener('copy', onCopy)
-    document.addEventListener('paste', onPaste)
-  })
-  onBeforeUnmount(() => {
-    document.removeEventListener('copy', onCopy)
-    document.removeEventListener('paste', onPaste)
-  })
+  useEventListener(document, 'copy', onCopy)
+  useEventListener(document, 'paste', onPaste)
 }

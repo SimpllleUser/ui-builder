@@ -52,8 +52,6 @@ You can keep several **projects**: the folder button in the top bar switches bet
 
 **Focus mode** (Ctrl/⌘ \\, **View → Focus mode** or the search) hides every panel, the toolbar and the page tabs so only the canvas is left; the quick actions, hover names, Preview and search keep working, and Esc brings everything back. Panel buttons hide/show the library and inspector. Drag their dividers to resize them, or focus a divider and use the arrow keys. On narrower screens, panels open as overlays.
 
-The previous **Classic** editor is no longer in the menus, so there is one editor to learn. It is still reachable at `/?classic` (for example `http://localhost:3001/?classic`); it has a separate document that is not saved automatically, and **Back to editor** returns here.
-
 ## Pages, layout and interactions
 
 - **Page tabs** under the top bar switch pages in one click (arrow keys, or Alt+[ / Alt+] anywhere); **+** adds a page and **⋮** renames, duplicates, reorders or deletes the current one. The editor reopens on the last page you used. **Pages & layout** manages the shared layout. A page is created empty; Undo/Redo covers the whole project.
@@ -194,7 +192,6 @@ The code follows Feature-Sliced Design, from the top layer down:
 - `src/modules/ui-builder/features/mcp-bridge`: lets an MCP client edit the page open in the browser.
 - `src/modules/ui-builder/entities/ui-node`: the document, its store, validation and rendering. Conditions are read in `model/expression.ts` (parser `jsep` plus a fixed evaluator) and used by `model/runtime.ts`, the preview snapshot and the project check.
 - `src/modules/flow-lab`: the Code lab page (`/?flow`), a JavaScript sandbox outside the editor.
-- `src/modules/classic-builder`: the previous editor (`/?classic`).
 - `src/shared`: code with no knowledge of the editor (icons, DOM helpers, `useCheckedDrafts`, table styles).
 
 Every slice has a public API in its `index.ts`. Code outside a slice imports from there and never from files inside it, a layer imports only from layers below it, and slices of the same layer do not import each other (they are combined in `app`, for example through a slot or by passing what they need in). Fixed sets of values are enums, not union types.

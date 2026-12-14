@@ -1,5 +1,6 @@
-import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { useStorage } from '@vueuse/core'
+import { computed, ref, watch, type Ref } from 'vue'
+import { useStorage, useTimeout } from '@vueuse/core'
+import { usePointerDrag } from '../../shared/lib/usePointerDrag'
 import { PanelSide } from './panelSide'
 import { type useUiTreeStore } from '../../modules/ui-builder/entities/ui-node'
 
@@ -24,13 +25,8 @@ export function useEditorPanels(store: ReturnType<typeof useUiTreeStore>, narrow
   const rightPanelWidth = computed(() => (rightSlim.value ? `${SLIM_WIDTH}px` : `${rightWidth.value}px`))
 
   // Animate the width change that selecting causes, but not while dragging the divider.
-  const animating = ref(false)
-  let animationTimer: ReturnType<typeof setTimeout> | undefined
-  watch(rightSlim, () => {
-    animating.value = true
-    clearTimeout(animationTimer)
-    animationTimer = setTimeout(() => (animating.value = false), ANIMATION_MS)
-  })
+  const { isPending: animating, start: animate } = useTimeout(ANIMATION_MS, { controls: true, immediate: false })
+  watch(rightSlim, () => animate())
 
   // Overlay panels on a narrow screen start closed; wide screens start with both open.
   watch(
@@ -61,27 +57,15 @@ export function useEditorPanels(store: ReturnType<typeof useUiTreeStore>, narrow
     const width = side === PanelSide.Left ? leftWidth : rightWidth
     width.value = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width.value + delta))
   }
-  let stopResize: (() => void) | undefined
+  /** Moves the divider by what the pointer moved since the last time, so `lastX` goes along with it. */
+  const { start } = usePointerDrag<{ side: PanelSide; lastX: number }>((event, divider) => {
+    resize(divider.side, (event.clientX - divider.lastX) * (divider.side === PanelSide.Left ? 1 : -1))
+    divider.lastX = event.clientX
+  })
   const startResize = (event: PointerEvent, side: PanelSide) => {
     event.preventDefault()
-    stopResize?.()
-    let x = event.clientX
-    const move = (e: PointerEvent) => {
-      resize(side, (e.clientX - x) * (side === PanelSide.Left ? 1 : -1))
-      x = e.clientX
-    }
-    const stop = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', stop)
-    }
-    stopResize = stop
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', stop, { once: true })
-    window.addEventListener('pointercancel', stop, { once: true })
+    start({ side, lastX: event.clientX })
   }
-
-  onBeforeUnmount(() => stopResize?.())
 
   return {
     leftOpen,
