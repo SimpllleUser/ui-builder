@@ -1,5 +1,6 @@
 import { SaveState, StepDirection, type useUiTreeStore } from '../../modules/ui-builder/entities/ui-node'
-import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { onBeforeUnmount, type Ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { hasOpenOverlay, isInTextField } from '../../shared/lib/dom'
 
 interface Shortcuts {
@@ -80,17 +81,9 @@ export function useEditorShortcuts({
     if (store.saveState !== SaveState.Saved || store.hasUnsavedPrefabs) event.preventDefault()
   }
 
-  onMounted(() => {
-    window.addEventListener('beforeunload', onBeforeUnload)
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pagehide', flushSave)
-    document.addEventListener('visibilitychange', flushSave)
-  })
-  onBeforeUnmount(() => {
-    flushSave()
-    window.removeEventListener('beforeunload', onBeforeUnload)
-    window.removeEventListener('keydown', onKey)
-    window.removeEventListener('pagehide', flushSave)
-    document.removeEventListener('visibilitychange', flushSave)
-  })
+  useEventListener('beforeunload', onBeforeUnload)
+  useEventListener('keydown', onKey)
+  useEventListener('pagehide', flushSave)
+  useEventListener(document, 'visibilitychange', flushSave)
+  onBeforeUnmount(flushSave)
 }

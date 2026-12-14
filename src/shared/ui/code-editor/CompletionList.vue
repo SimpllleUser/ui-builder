@@ -15,10 +15,6 @@ const props = defineProps<{
   items: CompletionItem[]
   selected: number
   description: Description | null
-  /** Where the word being completed starts, in lines and characters. */
-  row: number
-  column: number
-  scrollLeft: number
 }>()
 defineEmits<{ pick: [item: CompletionItem] }>()
 
@@ -38,14 +34,7 @@ watch(
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="completion"
-    :style="{
-      top: `calc(var(--code-padding) + ${row + 1} * var(--code-line))`,
-      left: `max(0px, min(calc(12px + ${column}ch - ${scrollLeft}px), 100% - var(--popup-width)))`,
-    }"
-  >
+  <div ref="root" class="completion">
     <ul ref="list" class="completion__options" role="listbox" aria-label="Suggestions">
       <li
         v-for="(item, index) in items"
@@ -71,6 +60,8 @@ watch(
 .completion {
   --popup-width: 380px;
   position: absolute;
+  top: var(--code-line);
+  left: max(0px, min(12px, 100% - var(--popup-width)));
   z-index: 2;
   width: var(--popup-width);
   max-width: 100%;

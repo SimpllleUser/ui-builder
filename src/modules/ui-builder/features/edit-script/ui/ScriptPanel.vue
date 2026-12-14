@@ -11,6 +11,7 @@ import {
   type ScriptTarget,
 } from '../../../entities/ui-node'
 import { createTypeClient } from '../../../../../shared/lib/js-language'
+import { usePointerDrag } from '../../../../../shared/lib/usePointerDrag'
 import { useScriptDraft } from '../model/useScriptDraft'
 import { usePointedVariable } from '../model/usePointedVariable'
 import { levelOnSelection } from '../model/levelOnSelection'
@@ -81,14 +82,15 @@ const pointAt = usePointedVariable(target, text)
 
 const height = ref(DEFAULT_HEIGHT)
 const resize = (next: number) => (height.value = Math.min(Math.max(next, MIN_HEIGHT), window.innerHeight - ROOM_LEFT))
+interface ResizeOrigin {
+  y: number
+  height: number
+}
+const { start } = usePointerDrag<ResizeOrigin>((event, origin) => resize(origin.height + origin.y - event.clientY))
 const startResize = (event: PointerEvent) => {
-  const handle = event.currentTarget
-  if (!(handle instanceof HTMLElement)) return
-  const from = { y: event.clientY, height: height.value }
-  const drag = (move: PointerEvent) => resize(from.height + from.y - move.clientY)
-  handle.setPointerCapture(event.pointerId)
-  handle.addEventListener('pointermove', drag)
-  handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', drag), { once: true })
+  // The running Preview is a frame: without the capture it would take the pointer while it passes over.
+  if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId)
+  start({ y: event.clientY, height: height.value })
 }
 </script>
 

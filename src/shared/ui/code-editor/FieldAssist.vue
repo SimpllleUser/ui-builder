@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, toRef } from 'vue'
 import type { CompletionItem, TypeClient } from '../../lib/js-language'
 import { useTypeCheck } from './useTypeCheck'
 import { useTypeCompletion } from './useTypeCompletion'
@@ -15,7 +15,6 @@ const completion = useTypeCompletion(props.client, code, cursor)
 const { items, selected, current, description, open, close, move } = completion
 const problems = useTypeCheck(props.client, code)
 const shownProblem = computed(() => problems.value[0]?.message)
-const column = ref(0)
 
 const pick = (item: CompletionItem) => {
   close()
@@ -48,16 +47,7 @@ defineExpose({ handleKey, open, close })
   <p v-if="shownProblem && !items.length" class="field-assist__problem text-warning" role="status">
     {{ shownProblem }}
   </p>
-  <CompletionList
-    v-if="items.length"
-    :items="items"
-    :selected="selected"
-    :description="description"
-    :row="0"
-    :column="column"
-    :scroll-left="0"
-    @pick="pick"
-  />
+  <CompletionList v-if="items.length" :items="items" :selected="selected" :description="description" @pick="pick" />
 </template>
 
 <style scoped>

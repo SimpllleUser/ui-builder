@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { useUiTreeStore } from '../../../entities/ui-node'
 import { TOUR_STEPS, stepAfterProgress } from '../model/tourSteps'
 
@@ -13,6 +14,7 @@ const store = useUiTreeStore()
 
 const CARD_WIDTH = 320
 const GAP = 12
+const FOLLOW_MS = 300
 const step = ref(0)
 const target = ref<{ top: number; left: number; width: number; height: number } | null>(null)
 const card = ref<HTMLElement>()
@@ -29,10 +31,15 @@ const next = () => (isLast.value ? finish() : step.value++)
 
 // Adding something selects it by itself, so “select an element” counts only when the person clicks one.
 const clickedElement = ref(false)
-const onClick = (event: MouseEvent) => {
-  const hit = (event.target as HTMLElement | null)?.closest('[data-node-id], [data-tree-id]')
-  if (hit && step.value >= 1 && !hit.closest('.tour')) clickedElement.value = true
-}
+useEventListener(
+  document,
+  'click',
+  ({ target }) => {
+    const hit = target instanceof Element ? target.closest('[data-node-id], [data-tree-id]') : null
+    if (hit && step.value >= 1 && !hit.closest('.tour')) clickedElement.value = true
+  },
+  { capture: true },
+)
 
 // Moves on by itself when the action of the current step has been done.
 const progress = computed(() => ({
@@ -87,18 +94,9 @@ const locate = () => {
 }
 
 // Layout shifts as panels open and the page fills up, so follow the target for as long as the tour is open.
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  locate()
-  timer = setInterval(locate, 300)
-  window.addEventListener('resize', locate)
-  document.addEventListener('click', onClick, true)
-})
-onBeforeUnmount(() => {
-  clearInterval(timer)
-  window.removeEventListener('resize', locate)
-  document.removeEventListener('click', onClick, true)
-})
+onMounted(locate)
+useIntervalFn(locate, FOLLOW_MS)
+useEventListener('resize', locate)
 watch(step, () => requestAnimationFrame(locate))
 </script>
 

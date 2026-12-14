@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useUiTreeStore, TEXT_NODE_TYPE } from '../../../entities/ui-node'
 import { elementBox, findCanvasElement, nodeIdAt } from '../model/canvasGeometry'
 import { measureBetween, type Measure } from '../model/measure'
@@ -56,26 +57,10 @@ const release = () => {
   update()
 }
 
-watch(
-  () => props.container,
-  (container, previous) => {
-    previous?.removeEventListener('pointermove', onPointer)
-    container?.addEventListener('pointermove', onPointer)
-  },
-  { immediate: true },
-)
+useEventListener(() => props.container, 'pointermove', onPointer)
+useEventListener(['keydown', 'keyup'], onKey)
+useEventListener('blur', release)
 watch([() => store.selectedNodeId, () => props.always], update)
-onMounted(() => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('keyup', onKey)
-  window.addEventListener('blur', release)
-})
-onBeforeUnmount(() => {
-  props.container?.removeEventListener('pointermove', onPointer)
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('keyup', onKey)
-  window.removeEventListener('blur', release)
-})
 </script>
 
 <template>

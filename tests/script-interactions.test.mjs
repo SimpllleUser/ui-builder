@@ -9,7 +9,7 @@ before(async () => {
   changes = await server.ssrLoadModule(`${PREVIEW}/changes.ts`)
   interactionLog = await server.ssrLoadModule(`${PREVIEW}/interactionLog.ts`)
   analysis = await server.ssrLoadModule('/src/shared/lib/js-analysis/index.ts')
-  editing = await server.ssrLoadModule('/src/shared/lib/js-language/editing.ts')
+  editing = await server.ssrLoadModule('/src/shared/lib/js-language/names.ts')
   drafts = await server.ssrLoadModule('/src/modules/ui-builder/features/edit-script/model/draftStorage.ts')
 })
 after(() => server.close())
